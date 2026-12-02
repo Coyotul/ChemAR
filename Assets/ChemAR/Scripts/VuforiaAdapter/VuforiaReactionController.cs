@@ -10,28 +10,44 @@ namespace ChemAR.VuforiaAdapter
     public class ActiveVuforiaReaction
     {
         public ReactionData reaction;
-        public VuforiaTrackedCard cardA;
-        public VuforiaTrackedCard cardB;
+        public List<VuforiaTrackedCard> cards = new();
         public MoleculeVisualizer moleculeVisualizer;
         public float startTimestamp;
         public float lostTimestamp;
+
+        public Vector3 ComputeCentroid()
+        {
+            if (cards == null || cards.Count == 0) return Vector3.zero;
+            Vector3 sum = Vector3.zero;
+            int valid = 0;
+            for (int i = 0; i < cards.Count; i++)
+            {
+                if (cards[i] != null)
+                {
+                    sum += cards[i].SmoothedPosition;
+                    valid++;
+                }
+            }
+            return valid > 0 ? sum / valid : Vector3.zero;
+        }
     }
 
     public class VuforiaReactionController : MonoBehaviour
     {
         public static VuforiaReactionController Instance { get; private set; }
 
-        [Header("Reaction Distance Thresholds")]
-        [Tooltip("Minimum distance in meters to prevent overlapping cards / same physical card false reactions (default 10.5cm)")]
-        [SerializeField] private float minReactionDistance = 0.105f;
+        [Header("Reaction Distance & Safety Thresholds")]
+        [Tooltip("Minimum center-to-center distance (meters) so 12cm cards never trigger while overlapping")]
+        [SerializeField] private float minReactionDistance = 0.118f;
 
-        [Tooltip("Distance in meters to trigger molecule synthesis (default 18cm)")]
-        [SerializeField] private float reactionDistance = 0.18f;
+        [Tooltip("Maximum distance (meters) between neighboring cards in a reaction cluster")]
+        [SerializeField] private float reactionDistance = 0.21f;
 
-        [Tooltip("Distance in meters to trigger automatic dissociation (default 25cm)")]
-        [SerializeField] private float dissociationDistance = 0.25f;
+        [Tooltip("Distance (meters) beyond which an active reaction dissociates automatically")]
+        [SerializeField] private float dissociationDistance = 0.28f;
 
-        [Tooltip("Time in seconds cards must stay close before reacting (default 1.0s)")]
+        [Header("Stationary Hold Timing")]
+        [Tooltip("Time in seconds cards must stay close AND stationary before reacting (default 1.0s)")]
         [SerializeField] private float reactionTriggerDelay = 1.0f;
 
         [Tooltip("Grace period in seconds when a card is briefly lost before dissociating")]
@@ -43,15 +59,20 @@ namespace ChemAR.VuforiaAdapter
 
         private readonly List<VuforiaTrackedCard> trackedCards = new();
         private readonly List<ActiveVuforiaReaction> activeReactions = new();
-        private readonly Dictionary<(string, string), float> proximityTimer = new();
-        private float revertCooldownTimer = 0f;
+        private string activeCandidateKey;
+        private float candidateHoldTimer;
+        private float revertCooldownTimer;
 
         public IReadOnlyList<ActiveVuforiaReaction> ActiveReactions => activeReactions;
 
         private void Awake()
         {
             if (Instance == null) Instance = this;
-            else Destroy(gameObject);
+            else
+            {
+                Destroy(gameObject);
+                return;
+            }
 
             ReactionResolver.IsExternalReactionControllerActive = true;
 
@@ -64,124 +85,332 @@ namespace ChemAR.VuforiaAdapter
             if (thermalVfx == null) thermalVfx = FindFirstObjectByType<ThermalVFXManager>();
             if (uiManager == null) uiManager = FindFirstObjectByType<ChemARUIManager>();
 
-            // Listen for manual user Revert / Reset requests
             ChemARUIManager.OnRequestRevertAll += DissociateAllReactions;
 
-            // Find all cards in scene
+            trackedCards.Clear();
             trackedCards.AddRange(FindObjectsByType<VuforiaTrackedCard>(FindObjectsSortMode.None));
         }
 
         private void OnDestroy()
         {
-            ReactionResolver.IsExternalReactionControllerActive = false;
+            if (Instance == this)
+            {
+                ReactionResolver.IsExternalReactionControllerActive = false;
+                Instance = null;
+            }
             ChemARUIManager.OnRequestRevertAll -= DissociateAllReactions;
         }
 
         public void RegisterCard(VuforiaTrackedCard card)
         {
-            if (!trackedCards.Contains(card)) trackedCards.Add(card);
+            if (card != null && !trackedCards.Contains(card)) trackedCards.Add(card);
+        }
+
+        /// <summary>
+        /// Checks whether two physical cards physically overlap in 3D/planar card space.
+        /// Prevents false reactions when cards are stacked or overlapping.
+        /// </summary>
+        public static bool AreCardsOverlapping(Vector3 posA, Quaternion rotA, float widthA, Vector3 posB, Quaternion rotB, float widthB, float minCenterDistance)
+        {
+            Vector3 delta = posB - posA;
+            float dist = delta.magnitude;
+            if (dist < minCenterDistance)
+            {
+                return true;
+            }
+
+            // Planar OBB overlap check in Card A's local frame (and Card B's)
+            float avgWidth = (widthA + widthB) * 0.5f;
+            float planarMin = avgWidth * 0.90f;
+
+            Vector3 localInA = Quaternion.Inverse(rotA) * delta;
+            if (Mathf.Abs(localInA.y) < 0.055f && Mathf.Abs(localInA.x) < planarMin && Mathf.Abs(localInA.z) < planarMin)
+            {
+                return true;
+            }
+
+            Vector3 localInB = Quaternion.Inverse(rotB) * (-delta);
+            if (Mathf.Abs(localInB.y) < 0.055f && Mathf.Abs(localInB.x) < planarMin && Mathf.Abs(localInB.z) < planarMin)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool IsClusterOverlapping(IReadOnlyList<VuforiaTrackedCard> cards)
+        {
+            for (int i = 0; i < cards.Count; i++)
+            {
+                for (int j = i + 1; j < cards.Count; j++)
+                {
+                    if (AreCardsOverlapping(
+                        cards[i].SmoothedPosition, cards[i].SmoothedRotation, cards[i].Width,
+                        cards[j].SmoothedPosition, cards[j].SmoothedRotation, cards[j].Width,
+                        minReactionDistance))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         private void Update()
         {
-            // 1. Check for potential reactions between pairs of tracked cards
-            CheckForNewReactions();
-
-            // 2. Update existing active reactions (follow midpoint & auto-dissociate when separated)
+            CheckForNewOrUpgradedReactions();
             UpdateActiveReactions();
         }
 
-        private void CheckForNewReactions()
+        private void CheckForNewOrUpgradedReactions()
         {
             if (revertCooldownTimer > 0f)
             {
                 revertCooldownTimer -= Time.deltaTime;
-                proximityTimer.Clear();
+                ResetCandidateProgress();
                 return;
             }
 
-            // Strict limit: maximum 1 active reaction at a time to prevent visual clutter
-            if (activeReactions.Count >= 1) return;
-
+            // Gather all stably confirmed cards in camera view
+            var candidates = new List<VuforiaTrackedCard>();
             for (int i = 0; i < trackedCards.Count; i++)
             {
-                var cardA = trackedCards[i];
-                if (cardA == null || !cardA.IsTracked || cardA.IsReacting || !cardA.IsVisibleInCamera()) continue;
-                // Guard: cardA must be stably confirmed
-                if (cardA.ConfirmedTrackedDuration < 0.40f) continue;
-
-                for (int j = i + 1; j < trackedCards.Count; j++)
+                var c = trackedCards[i];
+                if (c != null && c.IsTracked && c.IsVisibleInCamera() && c.ConfirmedTrackedDuration >= 0.30f)
                 {
-                    var cardB = trackedCards[j];
-                    if (cardB == null || !cardB.IsTracked || cardB.IsReacting || !cardB.IsVisibleInCamera()) continue;
-                    // Guard: cardB must be stably confirmed
-                    if (cardB.ConfirmedTrackedDuration < 0.40f) continue;
+                    candidates.Add(c);
+                }
+            }
 
-                    // Chemical Identity Guard: cards must represent distinct elements
-                    if (cardA.Symbol == cardB.Symbol) continue;
+            if (candidates.Count < 2)
+            {
+                ResetCandidateProgress();
+                return;
+            }
 
-                    // Chemical Validity Guard: verify these elements can react before counting proximity
-                    var symbols = new List<string> { cardA.Symbol, cardB.Symbol };
-                    var reaction = ChemistryDatabase.Instance.FindReaction(symbols);
-                    if (reaction == null) continue;
+            // Build connected spatial clusters within reactionDistance
+            var visited = new bool[candidates.Count];
+            var bestCluster = (List<VuforiaTrackedCard>)null;
+            ReactionData bestReaction = null;
+            bool anyOverlapDetected = false;
 
-                    float dist = Vector3.Distance(cardA.transform.position, cardB.transform.position);
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (visited[i]) continue;
 
-                    // Must be within intentional reaction zone: not overlapping (< 10.5cm) and not too far (> 18cm)
-                    if (dist >= minReactionDistance && dist <= reactionDistance)
+                var cluster = new List<VuforiaTrackedCard>();
+                var queue = new Queue<int>();
+                visited[i] = true;
+                queue.Enqueue(i);
+
+                while (queue.Count > 0)
+                {
+                    int cur = queue.Dequeue();
+                    cluster.Add(candidates[cur]);
+
+                    for (int j = 0; j < candidates.Count; j++)
                     {
-                        var key = GetCardKey(cardA, cardB);
-                        proximityTimer[key] = proximityTimer.GetValueOrDefault(key, 0f) + Time.deltaTime;
-
-                        if (proximityTimer[key] >= reactionTriggerDelay)
+                        if (visited[j]) continue;
+                        float d = Vector3.Distance(candidates[cur].SmoothedPosition, candidates[j].SmoothedPosition);
+                        if (d <= reactionDistance)
                         {
-                            TryTriggerReaction(cardA, cardB, reaction);
-                            proximityTimer[key] = 0f;
+                            visited[j] = true;
+                            queue.Enqueue(j);
                         }
                     }
-                    else
+                }
+
+                if (cluster.Count < 2) continue;
+
+                if (IsClusterOverlapping(cluster))
+                {
+                    anyOverlapDetected = true;
+                    continue;
+                }
+
+                var reaction = FindBestReactionForCluster(cluster, out var matchedSubset);
+                if (reaction != null && matchedSubset != null)
+                {
+                    if (bestReaction == null || matchedSubset.Count > bestCluster.Count)
                     {
-                        var key = GetCardKey(cardA, cardB);
-                        proximityTimer[key] = 0f;
+                        bestReaction = reaction;
+                        bestCluster = matchedSubset;
                     }
                 }
             }
-        }
 
-        private void TryTriggerReaction(VuforiaTrackedCard cardA, VuforiaTrackedCard cardB, ReactionData reaction)
-        {
-            if (reaction == null) return;
+            if (anyOverlapDetected && bestReaction == null)
+            {
+                activeCandidateKey = null;
+                candidateHoldTimer = 0f;
+                if (uiManager != null && activeReactions.Count == 0)
+                {
+                    uiManager.ShowReactionProgressHint("⚠️ Cartonașele se suprapun! Așază-le alături.", 0f, isWarning: true);
+                }
+                return;
+            }
 
-            Debug.Log($"<color=#00e676>[VuforiaReactionController] REACȚIE SINTETIZATĂ: {reaction.reactionEquation} între {cardA.Symbol} și {cardB.Symbol}</color>");
+            if (bestReaction == null || bestCluster == null)
+            {
+                ResetCandidateProgress();
+                return;
+            }
 
-            // Set cards reacting
-            cardA.SetReacting(true);
-            cardB.SetReacting(true);
+            // If an active reaction already matches this exact reaction & cards, keep it running
+            if (activeReactions.Count > 0)
+            {
+                var current = activeReactions[0];
+                if (current.reaction.reactionId == bestReaction.reactionId && HaveSameCards(current.cards, bestCluster))
+                {
+                    ResetCandidateProgress(hideHint: true);
+                    return;
+                }
 
-            // Compute midpoint in world space
-            Vector3 midpoint = (cardA.transform.position + cardB.transform.position) * 0.5f;
+                // Allow seamless upgrade only if the new reaction involves MORE reactants than the current one
+                if (bestCluster.Count <= current.cards.Count)
+                {
+                    ResetCandidateProgress(hideHint: true);
+                    return;
+                }
+            }
 
-            // Spawn 3D molecule visualizer (clean, simple geometry + label)
-            var molGo = new GameObject($"Molecule_{reaction.productFormula}");
-            var molVis = molGo.AddComponent<MoleculeVisualizer>();
-            molVis.Initialize(reaction, midpoint);
+            string key = BuildClusterKey(bestCluster, bestReaction.reactionId);
+            if (activeCandidateKey != key)
+            {
+                activeCandidateKey = key;
+                candidateHoldTimer = 0f;
+            }
 
-            // Show bottom reaction info UI
+            // Require all participating cards to be held stationary for reactionTriggerDelay (1.0s)
+            bool allStationary = true;
+            for (int i = 0; i < bestCluster.Count; i++)
+            {
+                if (!bestCluster[i].IsStationary)
+                {
+                    allStationary = false;
+                    break;
+                }
+            }
+
+            if (!allStationary)
+            {
+                candidateHoldTimer = Mathf.Max(0f, candidateHoldTimer - Time.deltaTime * 2.5f);
+                if (uiManager != null)
+                {
+                    uiManager.ShowReactionProgressHint($"✋ Ține cartonașele nemișcate ({bestReaction.productFormula})", candidateHoldTimer / reactionTriggerDelay, isWarning: false);
+                }
+                return;
+            }
+
+            candidateHoldTimer += Time.deltaTime;
+            float progress = Mathf.Clamp01(candidateHoldTimer / Mathf.Max(0.1f, reactionTriggerDelay));
+
             if (uiManager != null)
             {
-                uiManager.ShowReactionInfo(reaction);
+                uiManager.ShowReactionProgressHint($"⏳ Sinteză {bestReaction.productFormula}...", progress, isWarning: false);
             }
+
+            if (candidateHoldTimer >= reactionTriggerDelay)
+            {
+                // If upgrading from a smaller subset reaction, cleanly replace it
+                if (activeReactions.Count > 0)
+                {
+                    DissociateReaction(activeReactions[0]);
+                }
+
+                TryTriggerReaction(bestCluster, bestReaction);
+                ResetCandidateProgress(hideHint: true);
+            }
+        }
+
+        private ReactionData FindBestReactionForCluster(List<VuforiaTrackedCard> cluster, out List<VuforiaTrackedCard> matchedCards)
+        {
+            matchedCards = null;
+            var symbols = new List<string>(cluster.Count);
+            for (int i = 0; i < cluster.Count; i++)
+            {
+                if (!symbols.Contains(cluster[i].Symbol))
+                {
+                    symbols.Add(cluster[i].Symbol);
+                }
+            }
+
+            if (symbols.Count < 2) return null;
+
+            var reaction = ChemistryDatabase.Instance.FindReaction(symbols);
+            if (reaction == null || reaction.reactants == null) return null;
+
+            // Filter cluster down to the cards actually participating in the matched reaction
+            matchedCards = new List<VuforiaTrackedCard>();
+            var usedSymbols = new HashSet<string>();
+            for (int i = 0; i < reaction.reactants.Count; i++)
+            {
+                string reqSym = reaction.reactants[i].elementSymbol;
+                for (int j = 0; j < cluster.Count; j++)
+                {
+                    if (cluster[j].Symbol == reqSym && usedSymbols.Add(reqSym))
+                    {
+                        matchedCards.Add(cluster[j]);
+                        break;
+                    }
+                }
+            }
+
+            if (matchedCards.Count < reaction.reactants.Count)
+            {
+                matchedCards = null;
+                return null;
+            }
+
+            return reaction;
+        }
+
+        private void ResetCandidateProgress(bool hideHint = false)
+        {
+            activeCandidateKey = null;
+            candidateHoldTimer = 0f;
+            if (uiManager != null && (hideHint || activeReactions.Count == 0))
+            {
+                uiManager.HideReactionProgressHint();
+            }
+        }
+
+        private void TryTriggerReaction(List<VuforiaTrackedCard> cards, ReactionData reaction)
+        {
+            if (reaction == null || cards == null || cards.Count < 2) return;
 
             var activeReaction = new ActiveVuforiaReaction
             {
                 reaction = reaction,
-                cardA = cardA,
-                cardB = cardB,
-                moleculeVisualizer = molVis,
+                cards = new List<VuforiaTrackedCard>(cards),
                 startTimestamp = Time.time
             };
 
+            for (int i = 0; i < cards.Count; i++)
+            {
+                cards[i].SetReacting(true);
+            }
+
+            Vector3 midpoint = activeReaction.ComputeCentroid();
+
+            var molGo = new GameObject($"Molecule_{reaction.productFormula}");
+            var molVis = molGo.AddComponent<MoleculeVisualizer>();
+            molVis.Initialize(reaction, midpoint);
+            activeReaction.moleculeVisualizer = molVis;
+
+            if (thermalVfx != null)
+            {
+                thermalVfx.TriggerThermalEffect(reaction, midpoint);
+            }
+
+            if (uiManager != null)
+            {
+                uiManager.HideReactionProgressHint();
+                uiManager.ShowReactionInfo(reaction);
+            }
+
             activeReactions.Add(activeReaction);
+            Debug.Log($"<color=#00e676>[VuforiaReactionController] REACȚIE SINTETIZATĂ: {reaction.reactionEquation} ({cards.Count} cartonașe)</color>");
         }
 
         private void UpdateActiveReactions()
@@ -189,46 +418,65 @@ namespace ChemAR.VuforiaAdapter
             for (int i = activeReactions.Count - 1; i >= 0; i--)
             {
                 var act = activeReactions[i];
+                int lostCount = 0;
 
-                bool aLost = !act.cardA.IsTracked || !act.cardA.IsVisibleInCamera();
-                bool bLost = !act.cardB.IsTracked || !act.cardB.IsVisibleInCamera();
+                for (int c = 0; c < act.cards.Count; c++)
+                {
+                    var card = act.cards[c];
+                    if (card == null || !card.IsTracked || !card.IsVisibleInCamera())
+                    {
+                        lostCount++;
+                    }
+                }
 
-                if (aLost || bLost)
+                if (lostCount > 0)
                 {
                     if (act.lostTimestamp <= 0f)
                     {
                         act.lostTimestamp = Time.time;
                     }
 
-                    // Grace period check: do not instantly tear down reaction on single-frame drops
-                    float grace = (aLost && bLost) ? 0.6f : trackingLostGracePeriod;
+                    float grace = (lostCount == act.cards.Count) ? 0.6f : trackingLostGracePeriod;
                     if (Time.time - act.lostTimestamp >= grace)
                     {
-                        Debug.Log($"[VuforiaReactionController] Cartonaș pierdut sau ieșit din cadru (> {grace:F1}s). Disociere automată pentru {act.reaction.reactionEquation}.");
+                        Debug.Log($"[VuforiaReactionController] Cartonaș pierdut (> {grace:F1}s). Disociere automată pentru {act.reaction.reactionEquation}.");
                         DissociateReaction(act);
                         continue;
                     }
                 }
                 else
                 {
-                    // Both cards stably tracked: reset lost timer
                     act.lostTimestamp = 0f;
                 }
 
-                // Check distance between cards
-                float dist = Vector3.Distance(act.cardA.transform.position, act.cardB.transform.position);
-
-                if (dist > dissociationDistance)
+                // Check if any card was pulled too far from its nearest neighbor in the reaction
+                bool separated = false;
+                for (int a = 0; a < act.cards.Count; a++)
                 {
-                    Debug.Log($"[VuforiaReactionController] Cartonașe depărtate ({dist:F2}m > {dissociationDistance:F2}m). Disociere automată pentru {act.reaction.reactionEquation}.");
+                    float nearest = float.MaxValue;
+                    for (int b = 0; b < act.cards.Count; b++)
+                    {
+                        if (a == b) continue;
+                        float d = Vector3.Distance(act.cards[a].SmoothedPosition, act.cards[b].SmoothedPosition);
+                        if (d < nearest) nearest = d;
+                    }
+                    if (nearest > dissociationDistance)
+                    {
+                        separated = true;
+                        break;
+                    }
+                }
+
+                if (separated)
+                {
+                    Debug.Log($"[VuforiaReactionController] Cartonașe depărtate (> {dissociationDistance:F2}m). Disociere automată pentru {act.reaction.reactionEquation}.");
                     DissociateReaction(act);
                     continue;
                 }
 
-                // Update molecule position to stay centered between cards with smooth interpolation
                 if (act.moleculeVisualizer != null)
                 {
-                    Vector3 midpoint = (act.cardA.transform.position + act.cardB.transform.position) * 0.5f;
+                    Vector3 midpoint = act.ComputeCentroid();
                     act.moleculeVisualizer.transform.position = Vector3.Lerp(act.moleculeVisualizer.transform.position, midpoint, Time.deltaTime * 18f);
                 }
             }
@@ -238,17 +486,16 @@ namespace ChemAR.VuforiaAdapter
         {
             activeReactions.Remove(act);
 
-            // Destroy molecule visualizer
             if (act.moleculeVisualizer != null)
             {
                 Destroy(act.moleculeVisualizer.gameObject);
             }
 
-            // Restore individual atoms on cards
-            if (act.cardA != null) act.cardA.SetReacting(false);
-            if (act.cardB != null) act.cardB.SetReacting(false);
+            for (int i = 0; i < act.cards.Count; i++)
+            {
+                if (act.cards[i] != null) act.cards[i].SetReacting(false);
+            }
 
-            // Hide UI if no active reactions remaining
             if (activeReactions.Count == 0 && uiManager != null)
             {
                 uiManager.HideReactionInfo();
@@ -258,6 +505,7 @@ namespace ChemAR.VuforiaAdapter
         public void DissociateAllReactions()
         {
             revertCooldownTimer = 1.5f;
+            ResetCandidateProgress(hideHint: true);
 
             for (int i = activeReactions.Count - 1; i >= 0; i--)
             {
@@ -266,13 +514,13 @@ namespace ChemAR.VuforiaAdapter
                 {
                     Destroy(act.moleculeVisualizer.gameObject);
                 }
-                if (act.cardA != null) act.cardA.SetReacting(false);
-                if (act.cardB != null) act.cardB.SetReacting(false);
+                for (int c = 0; c < act.cards.Count; c++)
+                {
+                    if (act.cards[c] != null) act.cards[c].SetReacting(false);
+                }
             }
             activeReactions.Clear();
-            proximityTimer.Clear();
 
-            // Destroy any leftover spawned 3D molecule visualizers in scene
             var allMols = FindObjectsByType<MoleculeVisualizer>(FindObjectsSortMode.None);
             for (int i = 0; i < allMols.Length; i++)
             {
@@ -299,9 +547,22 @@ namespace ChemAR.VuforiaAdapter
             DissociateAllReactions();
         }
 
-        private (string, string) GetCardKey(VuforiaTrackedCard a, VuforiaTrackedCard b)
+        private static bool HaveSameCards(List<VuforiaTrackedCard> a, List<VuforiaTrackedCard> b)
         {
-            return string.CompareOrdinal(a.name, b.name) < 0 ? (a.name, b.name) : (b.name, a.name);
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (!b.Contains(a[i])) return false;
+            }
+            return true;
+        }
+
+        private static string BuildClusterKey(List<VuforiaTrackedCard> cards, string reactionId)
+        {
+            var names = new List<string>(cards.Count);
+            for (int i = 0; i < cards.Count; i++) names.Add(cards[i].name);
+            names.Sort(System.StringComparer.Ordinal);
+            return reactionId + ":" + string.Join("|", names);
         }
     }
 }

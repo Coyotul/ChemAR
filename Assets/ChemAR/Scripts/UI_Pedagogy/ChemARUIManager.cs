@@ -26,7 +26,10 @@ namespace ChemAR.UI
         private Text enthalpyBadgeText;
         private Text explanationText;
         private GameObject cameraHintText;
-        private GameObject editorToolbar;
+        private GameObject progressHintPanel;
+        private Text progressHintText;
+        private Image progressFillImage;
+        private Image progressPanelBg;
         private Text scaleValueText;
         private Text resetBtnText;
         private int activeTrackedMarkersCount = 0;
@@ -40,15 +43,17 @@ namespace ChemAR.UI
             if (tracked) activeTrackedMarkersCount++;
             else activeTrackedMarkersCount = Mathf.Max(0, activeTrackedMarkersCount - 1);
 
-            if (cameraHintText != null && spatialEngine == null)
+            if (cameraHintText != null)
             {
-                cameraHintText.SetActive(activeTrackedMarkersCount == 0);
+                bool hasReaction = reactionBottomCard != null && reactionBottomCard.activeSelf;
+                cameraHintText.SetActive(activeTrackedMarkersCount == 0 && !hasReaction);
             }
 
             // When no cards are visible to the camera, immediately dismiss reaction card
             if (activeTrackedMarkersCount == 0)
             {
                 HideReactionInfo();
+                HideReactionProgressHint();
             }
         }
 
@@ -224,8 +229,11 @@ namespace ChemAR.UI
             // Accent Top Stripe
             var stripe = CreatePanel("AccentStripe", reactionBottomCard.transform, new Vector2(0f, 0.97f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero, new Color(0.2f, 0.8f, 1f, 0.9f));
 
-            // Equation (Large Cyan)
-            reactionEquationText = CreateText("ReactionEquation", reactionBottomCard.transform, "2H₂ + O₂ → 2H₂O", defaultFont, 34, TextAnchor.UpperLeft, new Color(0.25f, 0.85f, 1f));
+            // Equation (Large Cyan, auto-fit for longer multi-molecule equations)
+            reactionEquationText = CreateText("ReactionEquation", reactionBottomCard.transform, "2H₂ + O₂ → 2H₂O", defaultFont, 32, TextAnchor.UpperLeft, new Color(0.25f, 0.85f, 1f));
+            reactionEquationText.resizeTextForBestFit = true;
+            reactionEquationText.resizeTextMinSize = 18;
+            reactionEquationText.resizeTextMaxSize = 34;
             reactionEquationText.rectTransform.anchorMin = new Vector2(0.04f, 0.62f);
             reactionEquationText.rectTransform.anchorMax = new Vector2(0.50f, 0.94f);
             reactionEquationText.rectTransform.sizeDelta = Vector2.zero;
@@ -276,6 +284,20 @@ namespace ChemAR.UI
             resetBtnGo.GetComponent<Button>().onClick.AddListener(TriggerRevertAll);
             resetBtnText = resetBtnGo.GetComponentInChildren<Text>();
 
+            // 6. Stationary Hold Progress / Overlap Warning Banner (placed cleanly above bottom card zone)
+            progressHintPanel = CreatePanel("ProgressHintPanel", canvas.transform, new Vector2(0.10f, 0.20f), new Vector2(0.90f, 0.255f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.06f, 0.10f, 0.18f, 0.90f));
+            progressPanelBg = progressHintPanel.GetComponent<Image>();
+
+            var barBg = CreatePanel("ProgressBarBg", progressHintPanel.transform, new Vector2(0.04f, 0.10f), new Vector2(0.96f, 0.24f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.20f, 0.28f, 0.40f, 0.95f));
+            var barFill = CreatePanel("ProgressBarFill", barBg.transform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.20f, 0.85f, 0.65f, 1f));
+            progressFillImage = barFill.GetComponent<Image>();
+
+            progressHintText = CreateText("ProgressHintText", progressHintPanel.transform, "", defaultFont, 22, TextAnchor.MiddleCenter, Color.white);
+            progressHintText.rectTransform.anchorMin = new Vector2(0.04f, 0.28f);
+            progressHintText.rectTransform.anchorMax = new Vector2(0.96f, 0.94f);
+            progressHintText.rectTransform.sizeDelta = Vector2.zero;
+            progressHintPanel.SetActive(false);
+
             // 4. Editor Quick Toolbar removed - keep screen clean showing only camera feed and AR augmentations
         }
 
@@ -291,11 +313,55 @@ namespace ChemAR.UI
         private void Update()
         {
             // Toggle camera scan hint depending on whether any marker is currently detected
-            if (cameraHintText != null && spatialEngine != null)
+            if (cameraHintText != null)
             {
-                bool hasMarkers = spatialEngine.ActiveMarkers.Count > 0;
-                bool hasReaction = reactionResolver != null && reactionResolver.ActiveReactions.Count > 0;
-                cameraHintText.SetActive(!hasMarkers && !hasReaction);
+                if (ReactionResolver.IsExternalReactionControllerActive)
+                {
+                    bool hasReaction = reactionBottomCard != null && reactionBottomCard.activeSelf;
+                    cameraHintText.SetActive(activeTrackedMarkersCount == 0 && !hasReaction);
+                }
+                else if (spatialEngine != null)
+                {
+                    bool hasMarkers = spatialEngine.ActiveMarkers.Count > 0;
+                    bool hasReaction = reactionResolver != null && reactionResolver.ActiveReactions.Count > 0;
+                    cameraHintText.SetActive(!hasMarkers && !hasReaction);
+                }
+            }
+        }
+
+        public void ShowReactionProgressHint(string message, float progress01, bool isWarning)
+        {
+            if (progressHintPanel == null) return;
+            progressHintPanel.SetActive(true);
+
+            if (progressHintText != null)
+            {
+                progressHintText.text = message;
+                progressHintText.color = isWarning ? new Color(1f, 0.80f, 0.30f) : Color.white;
+            }
+
+            if (progressPanelBg != null)
+            {
+                progressPanelBg.color = isWarning
+                    ? new Color(0.28f, 0.12f, 0.06f, 0.92f)
+                    : new Color(0.06f, 0.10f, 0.18f, 0.90f);
+            }
+
+            if (progressFillImage != null)
+            {
+                var rt = progressFillImage.rectTransform;
+                rt.anchorMax = new Vector2(Mathf.Clamp01(progress01), 1f);
+                progressFillImage.color = isWarning
+                    ? new Color(0.95f, 0.45f, 0.15f, 1f)
+                    : new Color(0.20f, 0.85f, 0.65f, 1f);
+            }
+        }
+
+        public void HideReactionProgressHint()
+        {
+            if (progressHintPanel != null && progressHintPanel.activeSelf)
+            {
+                progressHintPanel.SetActive(false);
             }
         }
 

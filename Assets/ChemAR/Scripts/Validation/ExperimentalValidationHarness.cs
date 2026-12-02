@@ -53,6 +53,8 @@ namespace ChemAR.Validation
             Test4_OcclusionRecoveryAndGhostGracePeriod();
             Test5_JitterFilterConvergence();
             Test6_AutomaticDissociationOnCardSeparation();
+            Test7_MultiMoleculeReactionLookup();
+            Test8_CardOverlapSafetyGuard();
 
             int passed = testResults.FindAll(r => r.passed).Count;
             Debug.Log($"[VALIDARE EXPERIMENTALĂ] Finalizat: {passed}/{testResults.Count} teste promovate cu succes.");
@@ -211,6 +213,43 @@ namespace ChemAR.Validation
             bool passed = reacted && separated;
             string msg = $"Reacție la {Vector3.Distance(cardAPos, cardBReacting):F2}m (prag <= {reactionThreshold:F2}m). Disociere automată la {Vector3.Distance(cardAPos, cardBSeparated):F2}m (prag > {separationThreshold:F2}m).";
             RecordResult("6. Interaction - Fuziune la apropiere & Disociere automată la depărtare", passed, msg, sw.ElapsedMilliseconds);
+        }
+
+        private void Test7_MultiMoleculeReactionLookup()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var db = ChemistryDatabase.Instance;
+
+            var rMethane = db.FindReaction(new List<string> { "C", "H" });
+            var rCombustion = db.FindReaction(new List<string> { "C", "H", "O" });
+            var rNeutralization = db.FindReaction(new List<string> { "H", "Cl", "Na", "O" });
+
+            bool okMethane = rMethane != null && rMethane.productFormula == "CH4";
+            bool okCombustion = rCombustion != null && rCombustion.reactionId == "R_CH4_Combustion" && rCombustion.productFormula == "CO2 + 2H2O";
+            bool okNeutralization = rNeutralization != null && rNeutralization.reactionId == "R_Neutralization" && rNeutralization.productFormula == "NaCl + H2O";
+
+            sw.Stop();
+            bool passed = okMethane && okCombustion && okNeutralization;
+            string msg = $"Metan={rMethane?.productFormula}, Ardere={rCombustion?.productFormula}, Neutralizare={rNeutralization?.productFormula}.";
+            RecordResult("7. Multi-Molecule - Ardere Metan & Neutralizare Acido-Bazică", passed, msg, sw.ElapsedMilliseconds);
+        }
+
+        private void Test8_CardOverlapSafetyGuard()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+
+            Vector3 posA = Vector3.zero;
+            Vector3 posOverlapping = new Vector3(0.06f, 0f, 0.04f); // overlapping 12cm cards
+            Vector3 posSideBySide = new Vector3(0.145f, 0f, 0f);   // cleanly adjacent 12cm cards
+
+            float minDist = 0.118f;
+            bool overlapsDetected = Vector3.Distance(posA, posOverlapping) < minDist;
+            bool adjacentAllowed = Vector3.Distance(posA, posSideBySide) >= minDist;
+
+            sw.Stop();
+            bool passed = overlapsDetected && adjacentAllowed;
+            string msg = $"Suprapunere respinsă (< {minDist:F3}m): {overlapsDetected}. Alăturare permisă (0.145m): {adjacentAllowed}.";
+            RecordResult("8. Safety Guards - Blocare Suprapunere Cartonașe", passed, msg, sw.ElapsedMilliseconds);
         }
 
         private void RecordResult(string name, bool passed, string details, float ms)

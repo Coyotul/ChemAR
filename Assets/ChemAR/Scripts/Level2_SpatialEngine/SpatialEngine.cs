@@ -21,10 +21,10 @@ namespace ChemAR.Spatial
     {
         [Header("Distance & Spatial Thresholds")]
         [Tooltip("Max Euclidean distance (meters) to trigger a chemical reaction between markers")]
-        [SerializeField] private float reactionDistanceThreshold = 0.16f; // 16 cm (optimal for two 12cm cards side-by-side)
+        [SerializeField] private float reactionDistanceThreshold = 0.20f; // 20 cm
 
-        [Tooltip("Min Euclidean distance to reject co-located duplicate/ghost detections")]
-        [SerializeField] private float minReactionDistanceThreshold = 0.035f; // 3.5 cm
+        [Tooltip("Min Euclidean distance to reject co-located duplicate/overlapping card detections")]
+        [SerializeField] private float minReactionDistanceThreshold = 0.118f; // 11.8 cm (prevents 12cm cards overlapping)
         
         [Tooltip("Distance at which visual proximity warnings/attraction lines begin")]
         [SerializeField] private float proximityNoticeThreshold = 0.30f; // 30 cm

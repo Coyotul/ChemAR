@@ -18,7 +18,7 @@ namespace ChemAR.VuforiaAdapter
         private readonly Dictionary<string, TrackedMarkerPose> activeMarkers = new();
         public IReadOnlyDictionary<string, TrackedMarkerPose> ActiveMarkers => activeMarkers;
 
-        private readonly List<ObserverBehaviour> observers = new();
+        private readonly List<VuforiaTrackedCard> trackedCards = new();
 
         private void OnEnable()
         {
@@ -32,26 +32,34 @@ namespace ChemAR.VuforiaAdapter
 
         private void Start()
         {
-            RegisterExistingObservers();
+            RegisterExistingCards();
             AttachToPerceptionManager();
         }
 
-        public void RegisterExistingObservers()
+        public void RegisterExistingCards()
         {
-            observers.Clear();
-            observers.AddRange(FindObjectsByType<ObserverBehaviour>(FindObjectsSortMode.None));
-
-            foreach (var obs in observers)
+            foreach (var card in trackedCards)
             {
-                obs.OnTargetStatusChanged += HandleTargetStatusChanged;
+                if (card != null) card.OnTrackingChanged -= HandleCardTrackingChanged;
+            }
+            trackedCards.Clear();
+            trackedCards.AddRange(FindObjectsByType<VuforiaTrackedCard>(FindObjectsSortMode.None));
+
+            foreach (var card in trackedCards)
+            {
+                card.OnTrackingChanged += HandleCardTrackingChanged;
+                if (card.IsTracked)
+                {
+                    HandleCardTrackingChanged(card, true);
+                }
             }
         }
 
         private void OnDestroy()
         {
-            foreach (var obs in observers)
+            foreach (var card in trackedCards)
             {
-                if (obs != null) obs.OnTargetStatusChanged -= HandleTargetStatusChanged;
+                if (card != null) card.OnTrackingChanged -= HandleCardTrackingChanged;
             }
         }
 
@@ -65,29 +73,40 @@ namespace ChemAR.VuforiaAdapter
 
         public void ClearAllMemory()
         {
+            var ids = new List<string>(activeMarkers.Keys);
             activeMarkers.Clear();
+            foreach (var id in ids)
+            {
+                OnMarkerLost?.Invoke(id);
+            }
         }
 
-        private void HandleTargetStatusChanged(ObserverBehaviour obs, TargetStatus targetStatus)
+        private string GetCardId(VuforiaTrackedCard card)
         {
-            string id = obs.TargetName;
-            if (string.IsNullOrEmpty(id)) id = obs.gameObject.name;
-
-            // Accept both direct TRACKED and SLAM EXTENDED_TRACKED to avoid stutter on quick camera moves
-            bool isObserved = (targetStatus.Status == Status.TRACKED || targetStatus.Status == Status.EXTENDED_TRACKED);
-
-            if (isObserved)
+            var obs = card.GetComponent<ObserverBehaviour>();
+            if (obs != null && !string.IsNullOrEmpty(obs.TargetName))
             {
-                string symbol = VuforiaTrackedCard.ParseSymbolFromName(id);
-                bool isNew = !activeMarkers.TryGetValue(id, out var pose);
+                return obs.TargetName;
+            }
+            return card.gameObject.name;
+        }
 
+        private void HandleCardTrackingChanged(VuforiaTrackedCard card, bool isConfirmedTracked)
+        {
+            if (card == null) return;
+            string id = GetCardId(card);
+
+            if (isConfirmedTracked)
+            {
+                bool isNew = !activeMarkers.TryGetValue(id, out var pose);
                 if (isNew)
                 {
-                    pose = new TrackedMarkerPose(id, symbol);
+                    pose = new TrackedMarkerPose(id, card.Symbol);
                     activeMarkers[id] = pose;
                 }
 
-                pose.UpdatePose(obs.transform.position, obs.transform.rotation, MarkerTrackingQuality.HighQuality, 1.0f);
+                var quality = card.IsDirectTracked ? MarkerTrackingQuality.HighQuality : MarkerTrackingQuality.Good;
+                pose.UpdatePose(card.SmoothedPosition, card.SmoothedRotation, quality, 1.0f);
 
                 if (isNew) OnMarkerAdded?.Invoke(pose);
                 else OnMarkerUpdated?.Invoke(pose);
@@ -104,18 +123,21 @@ namespace ChemAR.VuforiaAdapter
 
         private void LateUpdate()
         {
-            foreach (var obs in observers)
+            for (int i = 0; i < trackedCards.Count; i++)
             {
-                if (obs == null) continue;
-                string id = obs.TargetName;
-                if (string.IsNullOrEmpty(id)) id = obs.gameObject.name;
+                var card = trackedCards[i];
+                if (card == null || !card.IsTracked) continue;
 
+                string id = GetCardId(card);
                 if (activeMarkers.TryGetValue(id, out var pose))
                 {
-                    if (Vector3.Distance(pose.Position, obs.transform.position) > 0.001f ||
-                        Quaternion.Angle(pose.Rotation, obs.transform.rotation) > 0.5f)
+                    Vector3 pos = card.SmoothedPosition;
+                    Quaternion rot = card.SmoothedRotation;
+                    if (Vector3.Distance(pose.Position, pos) > 0.001f ||
+                        Quaternion.Angle(pose.Rotation, rot) > 0.5f)
                     {
-                        pose.UpdatePose(obs.transform.position, obs.transform.rotation, MarkerTrackingQuality.HighQuality, 1.0f);
+                        var quality = card.IsDirectTracked ? MarkerTrackingQuality.HighQuality : MarkerTrackingQuality.Good;
+                        pose.UpdatePose(pos, rot, quality, 1.0f);
                         OnMarkerUpdated?.Invoke(pose);
                     }
                 }

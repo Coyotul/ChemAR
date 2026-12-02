@@ -13,6 +13,9 @@ namespace ChemAR.VuforiaAdapter
     [RequireComponent(typeof(ObserverBehaviour))]
     public class VuforiaTrackedCard : MonoBehaviour
     {
+        private static readonly List<VuforiaTrackedCard> activeCardsRegistry = new();
+        public static IReadOnlyList<VuforiaTrackedCard> AllCards => activeCardsRegistry;
+
         [Header("Element Definition")]
         [SerializeField] private string elementSymbol = "H";
         [SerializeField] private float cardWidth = 0.12f;
@@ -22,17 +25,24 @@ namespace ChemAR.VuforiaAdapter
         [SerializeField] private bool autoCreateVisualizerIfMissing = true;
 
         [Header("Stability Guards")]
-        [Tooltip("Time in seconds the marker must be continuously detected before confirming (default 0.15s)")]
-        [SerializeField] private float trackingConfirmationTime = 0.15f;
+        [Tooltip("Time in seconds the marker must be continuously detected directly before confirming")]
+        [SerializeField] private float trackingConfirmationTime = 0.20f;
 
-        [Tooltip("Time in seconds the marker must be continuously lost before declaring lost (default 0.45s)")]
+        [Tooltip("Time in seconds the marker must be continuously lost before declaring lost")]
         [SerializeField] private float trackingLostDebounceTime = 0.45f;
 
-        [Tooltip("Minimum distance in meters from another active card to prevent ghost overlap detections (default 12cm)")]
-        [SerializeField] private float minSpatialSeparation = 0.12f;
+        [Tooltip("Minimum distance in meters from another active card to prevent ghost overlap detections")]
+        [SerializeField] private float minSpatialSeparation = 0.115f;
+
+        [Tooltip("Max time to sustain EXTENDED_TRACKED without direct optical TRACKED confirmation")]
+        [SerializeField] private float maxExtendedTrackingSeconds = 1.5f;
+
+        [Header("Motion & Stillness Thresholds")]
+        [SerializeField] private float stationaryLinearSpeedThreshold = 0.06f; // 6 cm/s
+        [SerializeField] private float stationaryAngularSpeedThreshold = 35f; // deg/s
 
         [Header("Optical Verification")]
-        [Tooltip("Validate that the observed color matches the expected element family (e.g. blue for H/N, red for O, green for Cl)")]
+        [Tooltip("Validate that the observed color family matches the expected element card")]
         [SerializeField] private bool enableOpticalColorVerification = true;
 
         private ObserverBehaviour observer;
@@ -40,6 +50,7 @@ namespace ChemAR.VuforiaAdapter
         private bool isReacting;
         private float confirmedTrackedStartTime;
         private float lastTrackedTime;
+        private float lastDirectTrackedTime;
 
         // Raw tracking state from Vuforia observer events
         private bool rawTracked;
@@ -47,28 +58,51 @@ namespace ChemAR.VuforiaAdapter
         private float rawLostStartTime;
 
         // Optical verification state
-        private bool isColorVerified = false;
+        private bool isColorVerified;
+        private bool opticalMatchConfirmedExact;
+        private bool opticalContradictionDetected;
         private Coroutine opticalSamplingCoroutine;
         private Texture2D sampleTexture;
+
+        // Adaptive EMA smoothing & velocity state
+        private bool hasSmoothedPose;
+        private Vector3 smoothedWorldPos;
+        private Quaternion smoothedWorldRot;
+        private Vector3 prevFrameRawPos;
+        private Quaternion prevFrameRawRot;
+        private bool hasPrevFramePose;
+        private float stationaryDuration;
 
         public string Symbol => elementSymbol;
         public float Width => cardWidth;
         public bool IsTracked => isTracked;
         public bool IsReacting => isReacting;
+        public bool IsDirectTracked => observer != null && observer.TargetStatus.Status == Status.TRACKED;
         public float LastTrackedTime => lastTrackedTime;
         public float ConfirmedTrackedDuration => isTracked ? (Time.time - confirmedTrackedStartTime) : 0f;
         public float RawTrackedDuration => rawTracked ? (Time.time - rawTrackedStartTime) : 0f;
+        public float CurrentLinearSpeed { get; private set; }
+        public float CurrentAngularSpeed { get; private set; }
+        public float StationaryDuration => stationaryDuration;
+        public bool IsStationary => isTracked && CurrentLinearSpeed <= stationaryLinearSpeedThreshold && CurrentAngularSpeed <= stationaryAngularSpeedThreshold;
+        public Vector3 SmoothedPosition => hasSmoothedPose ? smoothedWorldPos : transform.position;
+        public Quaternion SmoothedRotation => hasSmoothedPose ? smoothedWorldRot : transform.rotation;
         public AtomVisualizer AtomVisualizer => childAtomVisualizer;
 
         public event Action<VuforiaTrackedCard, bool> OnTrackingChanged;
 
         private void OnEnable()
         {
+            if (!activeCardsRegistry.Contains(this))
+            {
+                activeCardsRegistry.Add(this);
+            }
             ChemARUIManager.OnRequestRevertAll += ForceReset;
         }
 
         private void OnDisable()
         {
+            activeCardsRegistry.Remove(this);
             ChemARUIManager.OnRequestRevertAll -= ForceReset;
             if (opticalSamplingCoroutine != null)
             {
@@ -111,6 +145,7 @@ namespace ChemAR.VuforiaAdapter
 
         private void OnDestroy()
         {
+            activeCardsRegistry.Remove(this);
             if (observer != null)
             {
                 observer.OnTargetStatusChanged -= HandleTargetStatusChanged;
@@ -131,9 +166,6 @@ namespace ChemAR.VuforiaAdapter
 
         private void SetupVisualizer()
         {
-            // CRITICAL FIX: AtomVisualizer MUST be an explicit child of THIS ImageTarget GameObject.
-            // If it is detached or parented elsewhere, it renders at world (0,0,0), causing
-            // all 6 element spheres to spawn on top of each other!
             if (childAtomVisualizer != null && childAtomVisualizer.transform.parent != transform)
             {
                 childAtomVisualizer.transform.SetParent(transform, false);
@@ -164,7 +196,6 @@ namespace ChemAR.VuforiaAdapter
                 }
             }
 
-            // Strictly hide visualizer initially until confirmed tracked
             if (childAtomVisualizer != null)
             {
                 childAtomVisualizer.transform.localPosition = Vector3.zero;
@@ -180,42 +211,51 @@ namespace ChemAR.VuforiaAdapter
         public bool IsVisibleInCamera()
         {
             var cam = Camera.main;
-            if (cam == null) return true; // Fail-open if camera not ready
+            if (cam == null) return true;
 
             Vector3 cardPos = transform.position;
             Vector3 vp = cam.WorldToViewportPoint(cardPos);
 
-            // 1. Must be in front of camera (distance between 0.04m and 3.5m)
             if (vp.z < 0.04f || vp.z > 3.5f) return false;
+            if (vp.x < -0.08f || vp.x > 1.08f || vp.y < -0.08f || vp.y > 1.08f) return false;
 
-            // 2. Relaxed screen area margin (-10% to 110%) to prevent edge flickering
-            if (vp.x < -0.10f || vp.x > 1.10f || vp.y < -0.10f || vp.y > 1.10f) return false;
-
-            // 3. Card face normal (transform.up in Vuforia Image Targets) facing generally towards camera
             Vector3 toCam = (cam.transform.position - cardPos).normalized;
-            if (Vector3.Dot(transform.up, toCam) < -0.15f) return false;
+            if (Vector3.Dot(transform.up, toCam) < -0.10f) return false;
 
             return true;
         }
 
         private void HandleTargetStatusChanged(ObserverBehaviour obs, TargetStatus status)
         {
-            // Note: Debounce in Update() smoothly manages transitions between TRACKED,
-            // EXTENDED_TRACKED and brief tracking dropouts to prevent flickering.
+            // Debounce and optical/spatial checks in Update() manage transitions cleanly.
         }
 
         private void Update()
         {
-            // 1. Continuous physical camera visibility check + Observer status check
             bool inCam = IsVisibleInCamera();
-            bool obsTracked = observer != null &&
-                (observer.TargetStatus.Status == Status.TRACKED ||
-                 observer.TargetStatus.Status == Status.EXTENDED_TRACKED);
-            bool actuallyValid = inCam && obsTracked;
+            var status = observer != null ? observer.TargetStatus.Status : Status.NO_POSE;
+            bool directTracked = status == Status.TRACKED;
+            bool extendedTracked = status == Status.EXTENDED_TRACKED;
+
+            if (directTracked && inCam)
+            {
+                lastDirectTrackedTime = Time.time;
+            }
+
+            // Require direct optical TRACKED to initially acquire a card; allow EXTENDED_TRACKED only to sustain an already-tracked card briefly
+            bool obsValidForState = rawTracked
+                ? (directTracked || (extendedTracked && (Time.time - lastDirectTrackedTime <= maxExtendedTrackingSeconds)))
+                : directTracked;
+
+            bool actuallyValid = inCam && obsValidForState;
 
             if (!actuallyValid)
             {
-                // Start or advance tracking lost debounce timer to prevent instant frame-drop flicker
+                CurrentLinearSpeed = 0f;
+                CurrentAngularSpeed = 0f;
+                stationaryDuration = 0f;
+                hasPrevFramePose = false;
+
                 if (rawLostStartTime == 0f)
                 {
                     rawLostStartTime = Time.time;
@@ -227,98 +267,136 @@ namespace ChemAR.VuforiaAdapter
                     {
                         SetTrackedConfirmed(false);
                     }
-                    rawTracked = false;
-                    isColorVerified = false;
-                    if (opticalSamplingCoroutine != null)
-                    {
-                        StopCoroutine(opticalSamplingCoroutine);
-                        opticalSamplingCoroutine = null;
-                    }
+                    ResetRawTrackingState();
                 }
                 return;
             }
 
-            // Valid this frame: clear lost debounce timer
             rawLostStartTime = 0f;
+            UpdateMotionMetrics();
 
-            // 2. Card is physically visible and Vuforia observer is TRACKED / EXTENDED_TRACKED
             if (!rawTracked)
             {
                 rawTracked = true;
                 rawTrackedStartTime = Time.time;
+                opticalMatchConfirmedExact = false;
+                opticalContradictionDetected = false;
                 isColorVerified = !enableOpticalColorVerification;
+
                 if (enableOpticalColorVerification && gameObject.activeInHierarchy)
                 {
                     if (opticalSamplingCoroutine != null) StopCoroutine(opticalSamplingCoroutine);
-                    opticalSamplingCoroutine = StartCoroutine(StrictOpticalSamplingRoutine());
+                    opticalSamplingCoroutine = StartCoroutine(OpticalVerificationRoutine());
                 }
             }
 
-            // 3. Fallback confirmation: if tracked steadily for confirmation + 0.20s without dispute, confirm automatically
-            if (rawTracked && !isColorVerified && (Time.time - rawTrackedStartTime >= trackingConfirmationTime + 0.20f))
-            {
-                isColorVerified = true;
-            }
-
-            // 4. Confirmation debounce + Optical check + Spatial mutex
+            // Confirm card once debounce, optical check, and spatial mutex all pass
             if (!isTracked && rawTracked)
             {
                 if (Time.time - rawTrackedStartTime >= trackingConfirmationTime)
                 {
-                    if (isColorVerified)
+                    if (isColorVerified && !opticalContradictionDetected && !IsPositionOccupiedOrDisputed())
                     {
-                        if (!IsPositionOccupiedOrDisputed())
-                        {
-                            SetTrackedConfirmed(true);
-                        }
+                        SetTrackedConfirmed(true);
                     }
                 }
             }
             else if (isTracked && rawTracked)
             {
                 lastTrackedTime = Time.time;
-
-                // CONTINUOUS SPATIAL CONFLICT RESOLUTION:
-                // Guarantees that multiple elements NEVER appear at the same location!
                 CheckAndResolveSpatialConflict();
+            }
+        }
+
+        private void UpdateMotionMetrics()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0.0001f) return;
+
+            if (!hasPrevFramePose)
+            {
+                prevFrameRawPos = transform.position;
+                prevFrameRawRot = transform.rotation;
+                hasPrevFramePose = true;
+                CurrentLinearSpeed = 0f;
+                CurrentAngularSpeed = 0f;
+                return;
+            }
+
+            float instLinear = Vector3.Distance(transform.position, prevFrameRawPos) / dt;
+            float instAngular = Quaternion.Angle(transform.rotation, prevFrameRawRot) / dt;
+
+            // Smooth instantaneous speed so brief 1-frame Vuforia noise doesn't spike velocity
+            float ema = 1f - Mathf.Exp(-10f * dt);
+            CurrentLinearSpeed = Mathf.Lerp(CurrentLinearSpeed, instLinear, ema);
+            CurrentAngularSpeed = Mathf.Lerp(CurrentAngularSpeed, instAngular, ema);
+
+            prevFrameRawPos = transform.position;
+            prevFrameRawRot = transform.rotation;
+
+            if (isTracked && CurrentLinearSpeed <= stationaryLinearSpeedThreshold && CurrentAngularSpeed <= stationaryAngularSpeedThreshold)
+            {
+                stationaryDuration += dt;
+            }
+            else
+            {
+                stationaryDuration = 0f;
             }
         }
 
         private void LateUpdate()
         {
-            // Smooth atom visualizer to eliminate high-frequency Vuforia micro-jitter
-            if (isTracked && childAtomVisualizer != null && childAtomVisualizer.gameObject.activeSelf)
+            if (!isTracked || childAtomVisualizer == null || !childAtomVisualizer.gameObject.activeSelf)
             {
-                childAtomVisualizer.transform.position = Vector3.Lerp(childAtomVisualizer.transform.position, transform.position, Time.deltaTime * 20f);
-                childAtomVisualizer.transform.rotation = Quaternion.Slerp(childAtomVisualizer.transform.rotation, transform.rotation, Time.deltaTime * 20f);
+                hasSmoothedPose = false;
+                return;
             }
+
+            if (!hasSmoothedPose)
+            {
+                smoothedWorldPos = transform.position;
+                smoothedWorldRot = transform.rotation;
+                hasSmoothedPose = true;
+            }
+            else
+            {
+                // Adaptive EMA: low alpha when card is still (suppresses Vuforia jitter), high alpha when moving fast
+                float speedFactor = Mathf.Clamp01(CurrentLinearSpeed / 0.35f);
+                float posRate = Mathf.Lerp(10f, 32f, speedFactor);
+                float rotRate = Mathf.Lerp(10f, 28f, speedFactor);
+
+                float posAlpha = 1f - Mathf.Exp(-posRate * Time.deltaTime);
+                float rotAlpha = 1f - Mathf.Exp(-rotRate * Time.deltaTime);
+
+                smoothedWorldPos = Vector3.Lerp(smoothedWorldPos, transform.position, posAlpha);
+                smoothedWorldRot = Quaternion.Slerp(smoothedWorldRot, transform.rotation, rotAlpha);
+            }
+
+            childAtomVisualizer.transform.SetPositionAndRotation(smoothedWorldPos, smoothedWorldRot);
         }
 
-        /// <summary>
-        /// Checks whether the card's 3D position is already occupied by a stably confirmed card,
-        /// or if there is an active conflict with another raw-tracked candidate with higher tracking priority.
-        /// </summary>
         private bool IsPositionOccupiedOrDisputed()
         {
-            var allCards = FindObjectsByType<VuforiaTrackedCard>(FindObjectsSortMode.None);
-            for (int i = 0; i < allCards.Length; i++)
+            for (int i = 0; i < activeCardsRegistry.Count; i++)
             {
-                var other = allCards[i];
-                if (other != null && other != this)
+                var other = activeCardsRegistry[i];
+                if (other == null || other == this) continue;
+
+                float dist = Vector3.Distance(transform.position, other.transform.position);
+                if (dist < minSpatialSeparation)
                 {
-                    float dist = Vector3.Distance(transform.position, other.transform.position);
-                    if (dist < minSpatialSeparation)
+                    if (other.IsTracked)
                     {
-                        // Case A: Another card is already stably confirmed at this position!
-                        // The existing confirmed card retains ownership; ghost is rejected.
-                        if (other.IsTracked)
+                        return true;
+                    }
+
+                    if (other.rawTracked)
+                    {
+                        if (other.opticalMatchConfirmedExact && !this.opticalMatchConfirmedExact)
                         {
                             return true;
                         }
-
-                        // Case B: Both cards are unconfirmed candidates for the same physical card.
-                        // The candidate with longer uninterrupted raw tracking takes priority.
-                        if (other.rawTracked && other.RawTrackedDuration > this.RawTrackedDuration + 0.05f)
+                        if (other.RawTrackedDuration > this.RawTrackedDuration + 0.05f)
                         {
                             return true;
                         }
@@ -328,51 +406,77 @@ namespace ChemAR.VuforiaAdapter
             return false;
         }
 
-        /// <summary>
-        /// Continuously enforces mutual exclusion: no two active elements can exist within minSpatialSeparation.
-        /// If two elements end up in the same spot, the one with higher tracking stability wins.
-        /// </summary>
         private void CheckAndResolveSpatialConflict()
         {
-            var allCards = FindObjectsByType<VuforiaTrackedCard>(FindObjectsSortMode.None);
-            for (int i = 0; i < allCards.Length; i++)
+            for (int i = 0; i < activeCardsRegistry.Count; i++)
             {
-                var other = allCards[i];
-                if (other != null && other != this && other.IsTracked)
+                var other = activeCardsRegistry[i];
+                if (other == null || other == this || !other.IsTracked) continue;
+
+                float dist = Vector3.Distance(transform.position, other.transform.position);
+                if (dist < minSpatialSeparation)
                 {
-                    float dist = Vector3.Distance(transform.position, other.transform.position);
-                    if (dist < minSpatialSeparation)
+                    bool otherWins = false;
+
+                    if (other.opticalMatchConfirmedExact && !this.opticalMatchConfirmedExact)
                     {
-                        // Two active elements conflict at the same physical position!
-                        bool otherWins = false;
-                        if (other.ConfirmedTrackedDuration > this.ConfirmedTrackedDuration + 0.10f)
+                        otherWins = true;
+                    }
+                    else if (!other.opticalMatchConfirmedExact && this.opticalMatchConfirmedExact)
+                    {
+                        otherWins = false;
+                    }
+                    else if (other.isColorVerified && !this.isColorVerified)
+                    {
+                        otherWins = true;
+                    }
+                    else if (!other.isColorVerified && this.isColorVerified)
+                    {
+                        otherWins = false;
+                    }
+                    else if (other.ConfirmedTrackedDuration > this.ConfirmedTrackedDuration + 0.10f)
+                    {
+                        otherWins = true;
+                    }
+                    else if (Mathf.Abs(other.ConfirmedTrackedDuration - this.ConfirmedTrackedDuration) <= 0.10f)
+                    {
+                        bool thisDirect = IsDirectTracked;
+                        bool otherDirect = other.IsDirectTracked;
+                        if (!thisDirect && otherDirect)
                         {
                             otherWins = true;
                         }
-                        else if (Mathf.Abs(other.ConfirmedTrackedDuration - this.ConfirmedTrackedDuration) <= 0.10f)
+                        else
                         {
-                            bool thisDirect = (observer != null && observer.TargetStatus.Status == Status.TRACKED);
-                            bool otherDirect = (other.observer != null && other.observer.TargetStatus.Status == Status.TRACKED);
-                            if (!thisDirect && otherDirect)
-                            {
-                                otherWins = true;
-                            }
-                            else if (thisDirect == otherDirect)
-                            {
-                                otherWins = string.CompareOrdinal(this.elementSymbol, other.elementSymbol) > 0;
-                            }
-                        }
-
-                        if (otherWins)
-                        {
-                            Debug.LogWarning($"<color=#ffab00>[ChemAR] Conflict rezolvat: {elementSymbol} suprimat în favoarea {other.Symbol} (distanță {dist:F3}m < {minSpatialSeparation:F2}m)</color>");
-                            SetTrackedConfirmed(false);
-                            rawTracked = false;
-                            rawTrackedStartTime = 0f;
-                            return;
+                            otherWins = other.RawTrackedDuration > this.RawTrackedDuration;
                         }
                     }
+
+                    if (otherWins)
+                    {
+                        Debug.LogWarning($"<color=#ffab00>[ChemAR] Conflict rezolvat: {elementSymbol} suprimat în favoarea {other.Symbol} (distanță {dist:F3}m < {minSpatialSeparation:F2}m)</color>");
+                        SetTrackedConfirmed(false);
+                        ResetRawTrackingState();
+                        return;
+                    }
                 }
+            }
+        }
+
+        private void ResetRawTrackingState()
+        {
+            rawTracked = false;
+            rawTrackedStartTime = 0f;
+            isColorVerified = false;
+            opticalMatchConfirmedExact = false;
+            opticalContradictionDetected = false;
+            hasSmoothedPose = false;
+            hasPrevFramePose = false;
+            stationaryDuration = 0f;
+            if (opticalSamplingCoroutine != null)
+            {
+                StopCoroutine(opticalSamplingCoroutine);
+                opticalSamplingCoroutine = null;
             }
         }
 
@@ -385,10 +489,13 @@ namespace ChemAR.VuforiaAdapter
             {
                 confirmedTrackedStartTime = Time.time;
                 lastTrackedTime = Time.time;
-                Debug.Log($"<color=#00e676><b>[ChemAR] Marker CONFIRMAT OPTIC & SPAȚIAL: {elementSymbol}</b></color>");
+                hasSmoothedPose = false;
+                Debug.Log($"<color=#00e676><b>[ChemAR] Marker CONFIRMAT: {elementSymbol}</b></color>");
             }
             else
             {
+                hasSmoothedPose = false;
+                stationaryDuration = 0f;
                 Debug.Log($"<color=#ff9100><b>[ChemAR] Marker PIERDUT: {elementSymbol}</b></color>");
             }
 
@@ -405,15 +512,8 @@ namespace ChemAR.VuforiaAdapter
         public void ForceReset()
         {
             isReacting = false;
-            rawTracked = false;
-            rawTrackedStartTime = 0f;
             rawLostStartTime = 0f;
-            isColorVerified = false;
-            if (opticalSamplingCoroutine != null)
-            {
-                StopCoroutine(opticalSamplingCoroutine);
-                opticalSamplingCoroutine = null;
-            }
+            ResetRawTrackingState();
             SetTrackedConfirmed(false);
             UpdateVisualState();
         }
@@ -438,9 +538,11 @@ namespace ChemAR.VuforiaAdapter
             }
             else
             {
-                // Ensure visualizer is strictly anchored to card center
-                childAtomVisualizer.transform.localPosition = Vector3.zero;
-                childAtomVisualizer.transform.localRotation = Quaternion.identity;
+                if (!hasSmoothedPose)
+                {
+                    childAtomVisualizer.transform.localPosition = Vector3.zero;
+                    childAtomVisualizer.transform.localRotation = Quaternion.identity;
+                }
                 childAtomVisualizer.gameObject.SetActive(true);
                 childAtomVisualizer.transform.localScale = Vector3.one * ChemARUIManager.CurrentScale;
                 childAtomVisualizer.SetReactingState(isReacting);
@@ -448,27 +550,24 @@ namespace ChemAR.VuforiaAdapter
         }
 
         /// <summary>
-        /// Strict optical verification routine. Samples multiple points on the card surface
-        /// in local X-Z space (the target plane) and confirms the color family matches the element.
-        /// Rejects blatant false positives (e.g. Carbon on Red/Blue card, Chlorine on Blue card).
+        /// Lightweight optical color verification tailored to the redesigned cards.
+        /// Samples colored banner/accent zones in local X-Z space to guard against gross misidentifications
+        /// while remaining tolerant of warm/cool room lighting.
         /// </summary>
-        private IEnumerator StrictOpticalSamplingRoutine()
+        private IEnumerator OpticalVerificationRoutine()
         {
             int checks = 0;
-            // Sample points on the card surface (X-Z plane, Y = 0)
-            Vector3[] samplePointsLocal = new Vector3[]
+            Vector3[] samplePointsLocal =
             {
-                new Vector3(0, 0, cardWidth * 0.32f),              // Top banner center
-                new Vector3(-cardWidth * 0.22f, 0, cardWidth * 0.32f), // Top banner left
-                new Vector3(cardWidth * 0.22f, 0, cardWidth * 0.32f),  // Top banner right
-                new Vector3(-cardWidth * 0.36f, 0, 0),             // Left outer frame
-                new Vector3(cardWidth * 0.36f, 0, 0),              // Right outer frame
-                new Vector3(0, 0, -cardWidth * 0.32f),             // Bottom center (inverted view)
-                new Vector3(-cardWidth * 0.22f, 0, -cardWidth * 0.32f),// Bottom left
-                new Vector3(cardWidth * 0.22f, 0, -cardWidth * 0.32f)  // Bottom right
+                new Vector3(-cardWidth * 0.18f, 0f, cardWidth * 0.39f),  // Top banner left
+                new Vector3( cardWidth * 0.18f, 0f, cardWidth * 0.39f),  // Top banner right
+                new Vector3(-cardWidth * 0.18f, 0f, -cardWidth * 0.39f), // Bottom banner left
+                new Vector3( cardWidth * 0.18f, 0f, -cardWidth * 0.39f), // Bottom banner right
+                new Vector3(-cardWidth * 0.41f, 0f, 0f),                 // Left accent zone
+                new Vector3( cardWidth * 0.41f, 0f, 0f)                  // Right accent zone
             };
 
-            while (rawTracked && !isTracked && checks < 8)
+            while (rawTracked && !isTracked && checks < 5)
             {
                 yield return new WaitForEndOfFrame();
                 checks++;
@@ -487,10 +586,7 @@ namespace ChemAR.VuforiaAdapter
                     sampleTexture = new Texture2D(1, 1, TextureFormat.RGB24, false);
                 }
 
-                bool hasRed = false;
-                bool hasBlue = false;
-                bool hasGreen = false;
-                bool hasPurple = false;
+                int redVotes = 0, greenVotes = 0, cyanVotes = 0, deepBlueVotes = 0, purpleVotes = 0, neutralDarkVotes = 0;
                 int validSamples = 0;
 
                 for (int i = 0; i < samplePointsLocal.Length; i++)
@@ -498,33 +594,48 @@ namespace ChemAR.VuforiaAdapter
                     Vector3 worldPos = transform.TransformPoint(samplePointsLocal[i]);
                     Vector3 screenPos = cam.WorldToScreenPoint(worldPos);
 
-                    if (screenPos.z > 0.05f && screenPos.x >= 2 && screenPos.x < Screen.width - 2 && screenPos.y >= 2 && screenPos.y < Screen.height - 2)
+                    if (screenPos.z > 0.05f &&
+                        screenPos.x >= 2 && screenPos.x < Screen.width - 2 &&
+                        screenPos.y >= 2 && screenPos.y < Screen.height - 2)
                     {
                         try
                         {
                             sampleTexture.ReadPixels(new Rect((int)screenPos.x, (int)screenPos.y, 1, 1), 0, 0);
-                            sampleTexture.Apply();
                             Color c = sampleTexture.GetPixel(0, 0);
+
+                            float r = c.r, g = c.g, b = c.b;
+                            float maxVal = Mathf.Max(r, Mathf.Max(g, b));
+                            float minVal = Mathf.Min(r, Mathf.Min(g, b));
+                            float sat = (maxVal > 0.001f) ? (maxVal - minVal) / maxVal : 0f;
+
+                            // Skip bright white paper / glare and pure black ink
+                            if (r > 0.88f && g > 0.88f && b > 0.88f) continue;
+                            if (maxVal < 0.06f) continue;
+
                             validSamples++;
 
-                            float r = c.r;
-                            float g = c.g;
-                            float b = c.b;
+                            if (maxVal < 0.45f && sat < 0.22f)
+                            {
+                                neutralDarkVotes++;
+                            }
 
-                            // Illumination-invariant normalized chromaticity
-                            float sum = r + g + b + 0.001f;
-                            float nr = r / sum;
-                            float ng = g / sum;
-                            float nb = b / sum;
+                            if (sat >= 0.20f)
+                            {
+                                float sum = r + g + b + 0.001f;
+                                float nr = r / sum;
+                                float ng = g / sum;
+                                float nb = b / sum;
 
-                            if (nr > 0.38f && nr > ng * 1.12f) hasRed = true;
-                            if (nb > 0.36f && nb > nr * 1.08f) hasBlue = true;
-                            if (ng > 0.36f && ng > nr * 1.08f) hasGreen = true;
-                            if (nb > 0.33f && nr > 0.30f && ng < 0.30f) hasPurple = true;
+                                if (nr > 0.44f && nr > ng * 1.25f && nr > nb * 1.25f) redVotes++;
+                                else if (ng > 0.39f && ng > nr * 1.18f && ng > nb * 1.12f) greenVotes++;
+                                else if (nr > 0.27f && nb > 0.34f && ng < 0.28f) purpleVotes++;
+                                else if (nb > 0.34f && ng > 0.28f && nr < 0.24f) cyanVotes++;
+                                else if (nb > 0.42f && ng < 0.30f && nr < 0.24f) deepBlueVotes++;
+                            }
                         }
                         catch
                         {
-                            // In case ReadPixels is blocked by platform
+                            // Platform does not allow ReadPixels (fail-open)
                             isColorVerified = true;
                             yield break;
                         }
@@ -533,43 +644,72 @@ namespace ChemAR.VuforiaAdapter
 
                 if (validSamples > 0)
                 {
-                    bool match = false;
+                    bool exactMatch = false;
+                    bool contradiction = false;
+
                     switch (elementSymbol)
                     {
-                        case "O": // Red family
-                            if (hasRed && !hasGreen) match = true;
+                        case "O":
+                            exactMatch = redVotes > 0 && greenVotes == 0 && deepBlueVotes == 0 && cyanVotes == 0;
+                            contradiction = (greenVotes + deepBlueVotes + cyanVotes + purpleVotes) >= 2 && redVotes == 0;
+                            break;
+                        case "Cl":
+                            exactMatch = greenVotes > 0 && redVotes == 0 && purpleVotes == 0;
+                            contradiction = (redVotes + purpleVotes + deepBlueVotes) >= 2 && greenVotes == 0;
+                            break;
+                        case "Na":
+                            exactMatch = purpleVotes > 0 && greenVotes == 0 && redVotes == 0;
+                            contradiction = (greenVotes + redVotes) >= 2 && purpleVotes == 0;
                             break;
                         case "H":
-                        case "N": // Blue family
-                            if (hasBlue && !hasGreen) match = true;
+                            exactMatch = cyanVotes > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0;
+                            // Allow soft blue family match under warm lighting if no spatial conflict
+                            if (!exactMatch && deepBlueVotes > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0 && !IsPositionOccupiedOrDisputed())
+                            {
+                                isColorVerified = true;
+                            }
+                            contradiction = (redVotes + greenVotes + purpleVotes) >= 2 && (cyanVotes + deepBlueVotes) == 0;
                             break;
-                        case "Cl": // Green family
-                            if (hasGreen && !hasRed) match = true;
+                        case "N":
+                            exactMatch = deepBlueVotes > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0;
+                            if (!exactMatch && cyanVotes > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0 && !IsPositionOccupiedOrDisputed())
+                            {
+                                isColorVerified = true;
+                            }
+                            contradiction = (redVotes + greenVotes + purpleVotes) >= 2 && (deepBlueVotes + cyanVotes) == 0;
                             break;
-                        case "Na": // Purple family
-                            if (hasPurple || (hasBlue && hasRed && !hasGreen)) match = true;
-                            break;
-                        case "C": // Neutral / dark / monochrome
-                            if (!hasRed && !hasGreen && !hasPurple) match = true;
+                        case "C":
+                            int vividTotal = redVotes + greenVotes + purpleVotes + cyanVotes + deepBlueVotes;
+                            exactMatch = neutralDarkVotes > 0 && vividTotal == 0;
+                            contradiction = vividTotal >= 2;
                             break;
                         default:
-                            match = true;
+                            exactMatch = true;
                             break;
                     }
 
-                    if (match)
+                    opticalContradictionDetected = contradiction;
+                    if (exactMatch)
                     {
+                        opticalMatchConfirmedExact = true;
                         isColorVerified = true;
-                        yield break; // Optical confirmation passed!
+                        yield break;
+                    }
+                    if (isColorVerified)
+                    {
+                        yield break;
                     }
                 }
 
-                yield return new WaitForSeconds(0.04f);
+                yield return new WaitForSeconds(0.08f);
             }
 
-            // Fallback: If after checks the card is still raw-tracked and undisputed,
-            // allow confirmation so warm or dim room lighting doesn't block detection.
-            isColorVerified = true;
+            // If no usable chromatic samples could be read (e.g., camera feed unavailable in Editor PlayMode)
+            // and no contradiction was observed, allow confirmation only if no other card is contesting this spot.
+            if (!isColorVerified && !opticalContradictionDetected && !IsPositionOccupiedOrDisputed())
+            {
+                isColorVerified = true;
+            }
         }
 
         public static string ParseSymbolFromName(string name)

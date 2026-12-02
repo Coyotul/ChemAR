@@ -168,9 +168,9 @@ namespace ChemAR.Vuforia.Editor
                 var config = VuforiaConfiguration.Instance;
                 if (config != null)
                 {
-                    config.Vuforia.MaxSimultaneousImageTargets = 4;
+                    config.Vuforia.MaxSimultaneousImageTargets = 6;
                     EditorUtility.SetDirty(config);
-                    Debug.Log("[ChemAR] Vuforia Max Simultaneous Image Targets setat la 4.");
+                    Debug.Log("[ChemAR] Vuforia Max Simultaneous Image Targets setat la 6.");
                 }
             }
             catch (System.Exception ex)

@@ -79,7 +79,7 @@ namespace ChemAR.Render
             var barGo = new GameObject("AccentBar");
             barGo.transform.SetParent(panelGo.transform, false);
             var barImg = barGo.AddComponent<UnityEngine.UI.Image>();
-            Color accentCol = (el.symbol == "H") ? new Color(1f, 0.20f, 0.20f) : el.cpkColor;
+            Color accentCol = (el.symbol == "H") ? new Color(0.0f, 0.70f, 0.93f) : el.cpkColor;
             barImg.color = accentCol;
             var barRt = barGo.GetComponent<RectTransform>();
             barRt.anchorMin = new Vector2(0f, 0.92f);
@@ -107,7 +107,7 @@ namespace ChemAR.Render
             titleTxt.alignment = TextAnchor.MiddleCenter;
             titleTxt.supportRichText = true;
 
-            string titleHex = (el.symbol == "H") ? "#FF3333" : ColorUtility.ToHtmlStringRGB(accentCol);
+            string titleHex = (el.symbol == "H") ? "#38BDF8" : "#" + ColorUtility.ToHtmlStringRGB(accentCol);
             titleTxt.text = $"<b><color={titleHex}>{el.name.ToUpperInvariant()}</color> ({el.symbol})</b>";
 
             var titleRt = titleGo.GetComponent<RectTransform>();
@@ -135,7 +135,7 @@ namespace ChemAR.Render
             this.isReacting = reacting;
             if (visualRoot != null)
             {
-                visualRoot.gameObject.SetActive(true);
+                visualRoot.gameObject.SetActive(!reacting);
             }
         }
 

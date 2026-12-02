@@ -70,43 +70,62 @@ namespace ChemAR.Editor
             int H = 1024;
             var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
 
-            Color bgCard = new Color(0.96f, 0.96f, 0.98f);
-            Color darkBorder = Color.black;
+            Color bgCard = Color.white;
+            Color darkBorder = new Color(
+                Mathf.Clamp01(themeColor.r * 0.35f),
+                Mathf.Clamp01(themeColor.g * 0.35f),
+                Mathf.Clamp01(themeColor.b * 0.35f)
+            );
             Color accent = themeColor;
 
-            // Fill background
+            // Deterministic per-symbol hash so each generated card has unique asymmetric Vuforia features
+            int seed = 17;
+            foreach (char ch in cleanSymbol) seed = seed * 31 + ch;
+
+            // Fill background & segmented outer border
             for (int y = 0; y < H; y++)
             {
                 for (int x = 0; x < W; x++)
                 {
-                    // Outer border
-                    if (x < 32 || x >= W - 32 || y < 32 || y >= H - 32)
+                    bool onBorder = (x < 28 || x >= W - 28 || y < 28 || y >= H - 28);
+                    if (onBorder)
                     {
-                        tex.SetPixel(x, y, darkBorder);
+                        bool segment = (((x + y) / 64) + seed) % 2 == 0;
+                        tex.SetPixel(x, y, segment ? darkBorder : accent);
                     }
                     else
                     {
-                        tex.SetPixel(x, y, Color.white);
+                        tex.SetPixel(x, y, bgCard);
                     }
                 }
             }
 
-            // Draw Corner Fiducials (120x120)
-            DrawSquareFiducial(tex, 32, 32, 120, true);
-            DrawSquareFiducial(tex, W - 32 - 120, 32, 120, false);
-            DrawSquareFiducial(tex, 32, H - 32 - 120, 120, false);
-            DrawCircleFiducial(tex, W - 32 - 120, H - 32 - 120, 120);
+            // Draw 4 unique asymmetric 5x5 binary fiducial matrices seeded by elementSymbol
+            DrawUniqueBinaryMatrix(tex, 52, H - 180, 128, seed + 1, darkBorder);
+            DrawUniqueBinaryMatrix(tex, W - 180, H - 180, 128, seed + 2, accent);
+            DrawUniqueBinaryMatrix(tex, 52, 52, 128, seed + 3, accent);
+            DrawUniqueBinaryMatrix(tex, W - 180, 52, 128, seed + 4, darkBorder);
 
-            // Draw Inner Card Frame
-            DrawRectangle(tex, 140, 140, W - 280, H - 280, accent, 12, bgCard);
-            // Header
-            DrawRectangle(tex, 152, H - 240, W - 304, 88, accent, 0, accent);
+            // Asymmetric Header & Footer
+            DrawRectangle(tex, 210, H - 166, W - 420, 96, darkBorder, 6, accent);
+            DrawRectangle(tex, 210, 62, W - 420, 90, darkBorder, 6, darkBorder);
 
-            // Center Symbol Box
-            int boxSize = 360;
+            // Lateral high-contrast asymmetric feature strips
+            for (int i = 0; i < 4; i++)
+            {
+                int wLeft = 70 + ((seed + i * 29) % 55);
+                int wRight = 70 + ((seed + i * 43) % 55);
+                int yy = 280 + i * 125;
+                DrawRectangle(tex, 54, yy, wLeft, 36, darkBorder, 0, (i % 2 == 0) ? accent : darkBorder);
+                DrawRectangle(tex, W - 54 - wRight, yy + 30, wRight, 36, darkBorder, 0, (i % 2 == 0) ? darkBorder : accent);
+            }
+
+            // Center Symbol Box with offset shadow for strong corners
+            int boxSize = 350;
             int bx = (W - boxSize) / 2;
             int by = (H - boxSize) / 2;
-            DrawRectangle(tex, bx, by, boxSize, boxSize, accent, 10, Color.white);
+            DrawRectangle(tex, bx + 20, by - 20, boxSize, boxSize, darkBorder, 0, darkBorder);
+            DrawRectangle(tex, bx, by, boxSize, boxSize, accent, 14, Color.white);
 
             tex.Apply();
 
@@ -119,21 +138,29 @@ namespace ChemAR.Editor
             string folderTargets = Path.Combine(Application.dataPath, "ChemAR", "Textures", "VuforiaTargets");
             if (!Directory.Exists(folderTargets)) Directory.CreateDirectory(folderTargets);
 
+            string folderRes = Path.Combine(Application.dataPath, "ChemAR", "Resources", "Textures", "Markers");
+            if (!Directory.Exists(folderRes)) Directory.CreateDirectory(folderRes);
+
             string fileName = $"Marker_{cleanSymbol}.png";
             string targetFileName = $"Target_{cleanSymbol}.png";
             string fullPath = Path.Combine(folder, fileName);
             string targetFullPath = Path.Combine(folderTargets, targetFileName);
+            string resFullPath = Path.Combine(folderRes, fileName);
             File.WriteAllBytes(fullPath, bytes);
             File.WriteAllBytes(targetFullPath, bytes);
+            File.WriteAllBytes(resFullPath, bytes);
 
             string relativePath = $"Assets/ChemAR/Textures/Markers/{fileName}";
             string relativeTargetPath = $"Assets/ChemAR/Textures/VuforiaTargets/{targetFileName}";
+            string relativeResPath = $"Assets/ChemAR/Resources/Textures/Markers/{fileName}";
             AssetDatabase.ImportAsset(relativePath);
             AssetDatabase.ImportAsset(relativeTargetPath);
+            AssetDatabase.ImportAsset(relativeResPath);
 
             // Configure texture import settings for AR tracking
             ConfigureImporter(relativePath);
             ConfigureImporter(relativeTargetPath);
+            ConfigureImporter(relativeResPath);
 
             // Optionally add to ScriptableObject
             if (addToDatabase)
@@ -204,6 +231,25 @@ namespace ChemAR.Editor
                     {
                         tex.SetPixel(i, j, fillCol);
                     }
+                }
+            }
+        }
+
+        private void DrawUniqueBinaryMatrix(Texture2D tex, int x, int y, int size, int seed, Color darkCol)
+        {
+            DrawRectangle(tex, x - 4, y - 4, size + 8, size + 8, darkCol, 4, Color.white);
+            int n = 5;
+            int cell = size / n;
+            uint state = (uint)(seed * 747796405 + 2891336453);
+            for (int r = 0; r < n; r++)
+            {
+                for (int c = 0; c < n; c++)
+                {
+                    state ^= state << 13;
+                    state ^= state >> 17;
+                    state ^= state << 5;
+                    bool filled = (state & 1u) != 0 || (r == 0 && c == 0);
+                    DrawRectangle(tex, x + c * cell, y + r * cell, cell, cell, darkCol, 0, filled ? darkCol : Color.white);
                 }
             }
         }

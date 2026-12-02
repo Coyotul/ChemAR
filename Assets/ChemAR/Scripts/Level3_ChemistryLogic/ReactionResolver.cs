@@ -18,7 +18,7 @@ namespace ChemAR.Chemistry
     public class ReactionResolver : MonoBehaviour
     {
         [SerializeField] private SpatialEngine spatialEngine;
-        [SerializeField] private float reactionHoldTime = 0.4f; // time proximate markers must stay close before fusing
+        [SerializeField] private float reactionHoldTime = 1.0f; // time proximate stationary markers must stay close before fusing
 
         public event Action<ReactionData, Vector3, List<TrackedMarkerPose>> OnReactionSynthesized;
         public event Action<ReactionInstance> OnReactionDissociated;
