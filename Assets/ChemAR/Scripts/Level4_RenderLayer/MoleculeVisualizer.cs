@@ -386,11 +386,15 @@ namespace ChemAR.Render
 
             if (formulaBadge != null && Camera.main != null)
             {
-                formulaBadge.transform.position = moleculeRoot.position + Camera.main.transform.up * (0.085f * ChemARUIManager.CurrentScale);
-                Vector3 toCam = formulaBadge.transform.position - Camera.main.transform.position;
+                var cam = Camera.main;
+                Vector3 badgePos = moleculeRoot.position
+                                 + cam.transform.up * (0.085f * ChemARUIManager.CurrentScale)
+                                 - cam.transform.forward * (0.012f * ChemARUIManager.CurrentScale);
+                formulaBadge.transform.position = badgePos;
+                Vector3 toCam = badgePos - cam.transform.position;
                 if (toCam.sqrMagnitude > 0.0001f)
                 {
-                    formulaBadge.transform.rotation = Quaternion.LookRotation(toCam);
+                    formulaBadge.transform.rotation = Quaternion.LookRotation(toCam, cam.transform.up);
                 }
             }
         }

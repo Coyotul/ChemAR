@@ -1,14 +1,14 @@
-using ChemAR.Chemistry;
 using ChemAR.Core;
 using ChemAR.UI;
 using UnityEngine;
 
 namespace ChemAR.Render
 {
+    [DefaultExecutionOrder(50)]
     public class AtomVisualizer : MonoBehaviour
     {
         [Header("Floating Configuration")]
-        [SerializeField] private float hoverHeight = 0.025f; // 2.5 cm directly above card surface
+        [SerializeField] private float hoverHeight = 0.025f; // 2.5 cm directly out from card surface
 
         private ElementData element;
         private Transform visualRoot;
@@ -23,27 +23,33 @@ namespace ChemAR.Render
         {
             this.element = elementData;
 
-            // Apply global AR scale chosen by user
             transform.localScale = Vector3.one * ChemARUIManager.CurrentScale;
 
-            // Clean up any previous children if re-initializing
-            if (visualRoot != null)
+            // Remove ALL pre-existing/pre-baked children (prevents orphaned flat badges cutting through the atom)
+            for (int i = transform.childCount - 1; i >= 0; i--)
             {
-                Destroy(visualRoot.gameObject);
+                var child = transform.GetChild(i);
+                if (child != null)
+                {
+                    if (Application.isPlaying) Destroy(child.gameObject);
+                    else DestroyImmediate(child.gameObject);
+                }
             }
+            visualRoot = null;
+            billboardBadge = null;
 
-            // 1. Visual Root container directly on card
+            // 1. Visual Root container on card
             var rootGo = new GameObject("VisualRoot");
             visualRoot = rootGo.transform;
             visualRoot.SetParent(transform, false);
-            visualRoot.localPosition = new Vector3(0, hoverHeight, 0);
+            visualRoot.localPosition = new Vector3(0f, hoverHeight, 0f);
             visualRoot.localRotation = Quaternion.identity;
 
             // 2. Clean, solid CPK Element Sphere
-            float r = 0.024f; // Clean ~5cm diameter sphere in AR
+            float r = 0.024f;
             atomSphere = ProceduralMeshHelper.CreateSphere("Nucleus", visualRoot, Vector3.zero, r, elementData.cpkColor);
 
-            // 3. Crisp, minimal Billboard Badge (Element Name + Symbol + Valence)
+            // 3. Crisp, upright Billboard Badge facing the camera cleanly
             CreateBillboardBadge(elementData, r);
         }
 
@@ -51,9 +57,8 @@ namespace ChemAR.Render
         {
             billboardBadge = new GameObject("BillboardBadge");
             billboardBadge.transform.SetParent(visualRoot, false);
-            billboardBadge.transform.localPosition = new Vector3(0, nucleusRadius + 0.030f, 0);
+            billboardBadge.transform.localPosition = new Vector3(0f, nucleusRadius + 0.036f, 0f);
 
-            // World Space UI Canvas for crisp text
             var canvas = billboardBadge.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 20;
@@ -62,31 +67,32 @@ namespace ChemAR.Render
             scaler.dynamicPixelsPerUnit = 100;
 
             var rt = billboardBadge.GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(300, 110);
-            rt.localScale = Vector3.one * 0.00030f; // ~9 cm wide in AR world
+            rt.sizeDelta = new Vector2(340f, 118f);
+            rt.localScale = Vector3.one * 0.00028f;
 
-            // Background card panel
+            // High-contrast dark backdrop panel
             var panelGo = new GameObject("Panel");
             panelGo.transform.SetParent(billboardBadge.transform, false);
             var panelImg = panelGo.AddComponent<UnityEngine.UI.Image>();
-            panelImg.color = new Color(0.05f, 0.08f, 0.15f, 0.94f);
+            panelImg.color = new Color(0.05f, 0.08f, 0.14f, 0.94f);
             var panelRt = panelGo.GetComponent<RectTransform>();
             panelRt.anchorMin = Vector2.zero;
             panelRt.anchorMax = Vector2.one;
             panelRt.sizeDelta = Vector2.zero;
 
-            // Accent bar at top
+            // Accent bar at TOP of the badge
             var barGo = new GameObject("AccentBar");
             barGo.transform.SetParent(panelGo.transform, false);
             var barImg = barGo.AddComponent<UnityEngine.UI.Image>();
             Color accentCol = (el.symbol == "H") ? new Color(0.0f, 0.70f, 0.93f) : el.cpkColor;
+            // Brighten Carbon accent slightly so it reads well on dark panel
+            if (el.symbol == "C") accentCol = new Color(0.65f, 0.70f, 0.78f);
             barImg.color = accentCol;
             var barRt = barGo.GetComponent<RectTransform>();
-            barRt.anchorMin = new Vector2(0f, 0.92f);
+            barRt.anchorMin = new Vector2(0f, 0.90f);
             barRt.anchorMax = Vector2.one;
             barRt.sizeDelta = Vector2.zero;
 
-            // Font
             Font defaultFont = null;
             try { defaultFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); } catch {}
             if (defaultFont == null)
@@ -103,16 +109,19 @@ namespace ChemAR.Render
             titleGo.transform.SetParent(panelGo.transform, false);
             var titleTxt = titleGo.AddComponent<UnityEngine.UI.Text>();
             titleTxt.font = defaultFont;
-            titleTxt.fontSize = 30;
+            titleTxt.fontSize = 36;
             titleTxt.alignment = TextAnchor.MiddleCenter;
             titleTxt.supportRichText = true;
+            titleTxt.resizeTextForBestFit = true;
+            titleTxt.resizeTextMinSize = 20;
+            titleTxt.resizeTextMaxSize = 36;
 
             string titleHex = (el.symbol == "H") ? "#38BDF8" : "#" + ColorUtility.ToHtmlStringRGB(accentCol);
             titleTxt.text = $"<b><color={titleHex}>{el.name.ToUpperInvariant()}</color> ({el.symbol})</b>";
 
             var titleRt = titleGo.GetComponent<RectTransform>();
-            titleRt.anchorMin = new Vector2(0.04f, 0.40f);
-            titleRt.anchorMax = new Vector2(0.96f, 0.92f);
+            titleRt.anchorMin = new Vector2(0.05f, 0.42f);
+            titleRt.anchorMax = new Vector2(0.95f, 0.89f);
             titleRt.sizeDelta = Vector2.zero;
 
             // Subtitle (Valence, Atomic Number Z, Mass)
@@ -120,14 +129,16 @@ namespace ChemAR.Render
             subGo.transform.SetParent(panelGo.transform, false);
             var subTxt = subGo.AddComponent<UnityEngine.UI.Text>();
             subTxt.font = defaultFont;
-            subTxt.fontSize = 20;
+            subTxt.fontSize = 21;
             subTxt.alignment = TextAnchor.MiddleCenter;
-            subTxt.color = new Color(0.88f, 0.92f, 0.98f);
-            subTxt.text = $"Valență: <b>{el.standardValence}</b>   •   Z = {el.atomicNumber}   •   {el.atomicMass:F1} u";
+            subTxt.color = new Color(0.90f, 0.94f, 1.0f);
+            subTxt.text = $"Valență: <b>{el.standardValence}</b>  •  Z = {el.atomicNumber}  •  {el.atomicMass:F1} u";
             var subRt = subGo.GetComponent<RectTransform>();
             subRt.anchorMin = new Vector2(0.04f, 0.06f);
-            subRt.anchorMax = new Vector2(0.96f, 0.44f);
+            subRt.anchorMax = new Vector2(0.96f, 0.42f);
             subRt.sizeDelta = Vector2.zero;
+
+            UpdateBillboardTransform();
         }
 
         public void SetReactingState(bool reacting)
@@ -139,17 +150,31 @@ namespace ChemAR.Render
             }
         }
 
-        private void Update()
+        private void LateUpdate()
         {
-            if (visualRoot == null) return;
+            if (visualRoot == null || !visualRoot.gameObject.activeInHierarchy) return;
+            UpdateBillboardTransform();
+        }
 
-            // Keep Billboard Badge facing Main Camera upright and positioned cleanly above the atom
-            if (billboardBadge != null && Camera.main != null)
+        private void UpdateBillboardTransform()
+        {
+            if (billboardBadge == null || Camera.main == null) return;
+
+            var cam = Camera.main;
+            float verticalOffset = 0.058f * ChemARUIManager.CurrentScale;
+            // Place cleanly above the sphere relative to the screen's up vector, and slightly towards camera so it never clips into vertical cards
+            Vector3 targetPos = visualRoot.position
+                              + cam.transform.up * verticalOffset
+                              - cam.transform.forward * (0.014f * ChemARUIManager.CurrentScale);
+
+            billboardBadge.transform.position = targetPos;
+
+            // WorldSpace UI Canvas front faces -Z; LookRotation(awayFromCamera, cam.up) keeps text 100% upright & facing camera
+            // regardless of whether the card is flat on a desk or vertical on a monitor!
+            Vector3 lookAway = targetPos - cam.transform.position;
+            if (lookAway.sqrMagnitude > 0.0001f)
             {
-                float verticalOffset = (0.024f + 0.035f) * ChemARUIManager.CurrentScale;
-                billboardBadge.transform.position = visualRoot.position + Camera.main.transform.up * verticalOffset;
-                // Flip 180 degrees around local X to display text right-side up in AR camera view
-                billboardBadge.transform.rotation = Camera.main.transform.rotation * Quaternion.Euler(180f, 0f, 0f);
+                billboardBadge.transform.rotation = Quaternion.LookRotation(lookAway, cam.transform.up);
             }
         }
     }
