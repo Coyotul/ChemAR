@@ -83,6 +83,46 @@ MonoBehaviour:
     category: 0
     pedagogicalNotes: "Gaz diatomic, 78% din atmosfer\u0103. Trivalent (valen\u021Ba
       3)."
+  - symbol: S
+    name: Sulf
+    atomicNumber: 16
+    atomicMass: 32.06
+    standardValence: 2
+    electronegativity: 2.58
+    cpkColor: {r: 0.92, g: 0.72, b: 0.08, a: 1}
+    visualRadius: 0.056
+    category: 0
+    pedagogicalNotes: "Nemetal galben esen\u021Bial \u00EEn acidul sulfuric \u0219i compu\u0219ii organici."
+  - symbol: Fe
+    name: Fier
+    atomicNumber: 26
+    atomicMass: 55.845
+    standardValence: 3
+    electronegativity: 1.83
+    cpkColor: {r: 0.92, g: 0.36, b: 0.08, a: 1}
+    visualRadius: 0.064
+    category: 4
+    pedagogicalNotes: "Metal de tranzi\u021Bie magnetic, formeaz\u0103 oxizi (rugin\u0103) \u0219i sulfuri."
+  - symbol: Ca
+    name: Calciu
+    atomicNumber: 20
+    atomicMass: 40.078
+    standardValence: 2
+    electronegativity: 1
+    cpkColor: {r: 0.86, g: 0.16, b: 0.48, a: 1}
+    visualRadius: 0.068
+    category: 3
+    pedagogicalNotes: "Metal alcalino-p\u0103m\u00E2ntos bivalent (Ca\u00B2\u207A), baz\u0103 a calcarului \u0219i oaselor."
+  - symbol: Mg
+    name: Magneziu
+    atomicNumber: 12
+    atomicMass: 24.305
+    standardValence: 2
+    electronegativity: 1.31
+    cpkColor: {r: 0.06, g: 0.58, b: 0.54, a: 1}
+    visualRadius: 0.062
+    category: 3
+    pedagogicalNotes: "Metal u\u0219or foarte reactiv care arde cu flac\u0103r\u0103 alb\u0103 intens\u0103."
   reactions:
   - reactionId: R_H2O
     productFormula: H2O
@@ -277,3 +317,239 @@ MonoBehaviour:
     bondTypeDescription: "Schimb Ionic + Formare Ap\u0103 (NaCl + H\u2082O)"
     pedagogicalExplanation: "Neutralizarea acidului clorhidric cu hidroxid de sodiu formeaz\u0103 sare neutr\u0103 (NaCl) \u0219i ap\u0103 (H\u2082O) cu degajare moderat\u0103 de c\u0103ldur\u0103 (\u0394H = -57.3 kJ/mol)."
     primaryVfxColor: {r: 0.25, g: 0.9, b: 0.75, a: 1}
+  - reactionId: R_ClO2
+    productFormula: ClO2
+    productName: Dioxid de Clor (Endo)
+    productIupac: Dioxid de clor
+    reactionEquation: "Cl\u2082 + 2O\u2082 \u2192 2ClO\u2082"
+    reactants:
+    - elementSymbol: Cl
+      count: 1
+    - elementSymbol: O
+      count: 1
+    deltaEnthalpy: 102.5
+    reactionType: 4
+    geometry: 1
+    bondTypeDescription: "Covalent Unghiular (117.5\xB0)"
+    pedagogicalExplanation: "Compus oxidant puternic ob\u021Binut prin reac\u021Bie endotermic\u0103 \u00EEntre clor \u0219i oxigen (\u0394H = +102.5 kJ/mol)."
+    primaryVfxColor: {r: 0.2, g: 0.85, b: 0.95, a: 1}
+  - reactionId: R_SO2
+    productFormula: SO2
+    productName: Dioxid de Sulf
+    productIupac: Dioxid de sulf
+    reactionEquation: "S + O\u2082 \u2192 SO\u2082"
+    reactants:
+    - elementSymbol: S
+      count: 1
+    - elementSymbol: O
+      count: 1
+    deltaEnthalpy: -296.8
+    reactionType: 2
+    geometry: 1
+    bondTypeDescription: "Covalent Polar (119\xB0)"
+    pedagogicalExplanation: "Arderea sulfului \u00EEn oxigen produce dioxid de sulf cu eliberare de c\u0103ldur\u0103 (\u0394H = -296.8 kJ/mol)."
+    primaryVfxColor: {r: 1, g: 0.75, b: 0.15, a: 1}
+  - reactionId: R_H2S
+    productFormula: H2S
+    productName: Hidrogen Sulfurat
+    productIupac: "Sulfur\u0103 de dihidrogen"
+    reactionEquation: "H\u2082 + S \u2192 H\u2082S"
+    reactants:
+    - elementSymbol: H
+      count: 1
+    - elementSymbol: S
+      count: 1
+    deltaEnthalpy: -20.6
+    reactionType: 0
+    geometry: 1
+    bondTypeDescription: "Covalent Unghiular (92.1\xB0)"
+    pedagogicalExplanation: "Molecul\u0103 unghiular\u0103 asem\u0103n\u0103toare apei, format\u0103 prin sinteza hidrogenului cu sulful (\u0394H = -20.6 kJ/mol)."
+    primaryVfxColor: {r: 0.95, g: 0.85, b: 0.2, a: 1}
+  - reactionId: R_H2SO4
+    productFormula: H2SO4
+    productName: Acid Sulfuric
+    productIupac: Acid tetraoxosulfuric(VI)
+    reactionEquation: "SO\u2083 + H\u2082O \u2192 H\u2082SO\u2084"
+    reactants:
+    - elementSymbol: H
+      count: 1
+    - elementSymbol: S
+      count: 1
+    - elementSymbol: O
+      count: 1
+    deltaEnthalpy: -132
+    reactionType: 0
+    geometry: 5
+    bondTypeDescription: Tetraedric Puternic Polar
+    pedagogicalExplanation: "Unul dintre cei mai importan\u021Bi acizi minerali tari, cu atom central de sulf coordinat tetraedric de 4 atomi de oxigen (\u0394H = -132.0 kJ/mol)."
+    primaryVfxColor: {r: 1, g: 0.65, b: 0.1, a: 1}
+  - reactionId: R_FeS
+    productFormula: FeS
+    productName: "Sulfur\u0103 de Fier (II)"
+    productIupac: "Sulfur\u0103 de fier(II)"
+    reactionEquation: "Fe + S \u2192 FeS"
+    reactants:
+    - elementSymbol: Fe
+      count: 1
+    - elementSymbol: S
+      count: 1
+    deltaEnthalpy: -100
+    reactionType: 0
+    geometry: 6
+    bondTypeDescription: Ionic / Cristal Hexagonal
+    pedagogicalExplanation: "Reac\u021Bie exotermic\u0103 clasic\u0103 \u00EEntre pulberea de fier \u0219i sulf, cu formare de sulfur\u0103 feroas\u0103 (\u0394H = -100.0 kJ/mol)."
+    primaryVfxColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  - reactionId: R_Fe2O3
+    productFormula: Fe2O3
+    productName: "Oxid de Fier (III) / Rugin\u0103"
+    productIupac: Trioxid de difer
+    reactionEquation: "4Fe + 3O\u2082 \u2192 2Fe\u2082O\u2083"
+    reactants:
+    - elementSymbol: Fe
+      count: 1
+    - elementSymbol: O
+      count: 1
+    deltaEnthalpy: -824.2
+    reactionType: 2
+    geometry: 3
+    bondTypeDescription: Ionic Cristalin (Hematit)
+    pedagogicalExplanation: "Oxidarea fierului genereaz\u0103 oxid feric (rugin\u0103/hematit) cu degajare mare de energie (\u0394H = -824.2 kJ/mol)."
+    primaryVfxColor: {r: 0.95, g: 0.35, b: 0.1, a: 1}
+  - reactionId: R_FeCl3
+    productFormula: FeCl3
+    productName: "Clorur\u0103 Feric\u0103"
+    productIupac: "Triclorur\u0103 de fier"
+    reactionEquation: "2Fe + 3Cl\u2082 \u2192 2FeCl\u2083"
+    reactants:
+    - elementSymbol: Fe
+      count: 1
+    - elementSymbol: Cl
+      count: 1
+    deltaEnthalpy: -399.5
+    reactionType: 0
+    geometry: 3
+    bondTypeDescription: "Trigonal Planar (FeCl\u2083)"
+    pedagogicalExplanation: "Reac\u021Bie viguroas\u0103 \u00EEntre fier \u0219i clor, form\u00E2nd clorur\u0103 de fier(III) (\u0394H = -399.5 kJ/mol)."
+    primaryVfxColor: {r: 0.85, g: 0.65, b: 0.15, a: 1}
+  - reactionId: R_MgO
+    productFormula: MgO
+    productName: Oxid de Magneziu
+    productIupac: Oxid de magneziu
+    reactionEquation: "2Mg + O\u2082 \u2192 2MgO"
+    reactants:
+    - elementSymbol: Mg
+      count: 1
+    - elementSymbol: O
+      count: 1
+    deltaEnthalpy: -1203
+    reactionType: 2
+    geometry: 6
+    bondTypeDescription: "Ionic Cubic Mg\u00B2\u207AO\u00B2\u207B"
+    pedagogicalExplanation: "Arderea magneziului \u00EEn oxigen este extrem de exotermic\u0103 \u0219i produce lumin\u0103 alb\u0103 orbitoare (\u0394H = -1203.0 kJ/mol)."
+    primaryVfxColor: {r: 1, g: 0.9, b: 0.65, a: 1}
+  - reactionId: R_MgCl2
+    productFormula: MgCl2
+    productName: "Clorur\u0103 de Magneziu"
+    productIupac: "Diclorur\u0103 de magneziu"
+    reactionEquation: "Mg + Cl\u2082 \u2192 MgCl\u2082"
+    reactants:
+    - elementSymbol: Mg
+      count: 1
+    - elementSymbol: Cl
+      count: 1
+    deltaEnthalpy: -641.3
+    reactionType: 0
+    geometry: 2
+    bondTypeDescription: "Ionic Liniar (Cl\u2013Mg\u2013Cl)"
+    pedagogicalExplanation: "Sare ionic\u0103 format\u0103 prin transferul a 2 electroni de la magneziu la doi atomi de clor (\u0394H = -641.3 kJ/mol)."
+    primaryVfxColor: {r: 0.25, g: 0.95, b: 0.7, a: 1}
+  - reactionId: R_CaO
+    productFormula: CaO
+    productName: Oxid de Calciu (Var nestins)
+    productIupac: Oxid de calciu
+    reactionEquation: "2Ca + O\u2082 \u2192 2CaO"
+    reactants:
+    - elementSymbol: Ca
+      count: 1
+    - elementSymbol: O
+      count: 1
+    deltaEnthalpy: -634.9
+    reactionType: 2
+    geometry: 6
+    bondTypeDescription: "Ionic Cubic Ca\u00B2\u207AO\u00B2\u207B"
+    pedagogicalExplanation: "Oxid bazic foarte reactiv ob\u021Binut prin oxidarea calciului (\u0394H = -634.9 kJ/mol)."
+    primaryVfxColor: {r: 1, g: 0.5, b: 0.35, a: 1}
+  - reactionId: R_CaCl2
+    productFormula: CaCl2
+    productName: "Clorur\u0103 de Calciu"
+    productIupac: "Diclorur\u0103 de calciu"
+    reactionEquation: "Ca + Cl\u2082 \u2192 CaCl\u2082"
+    reactants:
+    - elementSymbol: Ca
+      count: 1
+    - elementSymbol: Cl
+      count: 1
+    deltaEnthalpy: -795.8
+    reactionType: 0
+    geometry: 2
+    bondTypeDescription: "Ionic (Ca\u00B2\u207A + 2Cl\u207B)"
+    pedagogicalExplanation: "Sare higroscopic\u0103 ob\u021Binut\u0103 prin reac\u021Bia puternic exotermic\u0103 dintre calciu \u0219i clor (\u0394H = -795.8 kJ/mol)."
+    primaryVfxColor: {r: 0.9, g: 0.45, b: 0.75, a: 1}
+  - reactionId: R_CaCO3
+    productFormula: CaCO3
+    productName: Carbonat de Calciu (Calcar)
+    productIupac: Trioxocarbonat de calciu
+    reactionEquation: "CaO + CO\u2082 \u2192 CaCO\u2083"
+    reactants:
+    - elementSymbol: Ca
+      count: 1
+    - elementSymbol: C
+      count: 1
+    - elementSymbol: O
+      count: 1
+    deltaEnthalpy: -178.3
+    reactionType: 0
+    geometry: 3
+    bondTypeDescription: "Ionic Ca\u00B2\u207A + Anion Planar CO\u2083\u00B2\u207B"
+    pedagogicalExplanation: "Componentul principal al calcarului \u0219i marmurei, cu anion carbonat planar trigonal (\u0394H = -178.3 kJ/mol)."
+    primaryVfxColor: {r: 0.95, g: 0.65, b: 0.85, a: 1}
+  - reactionId: R_Ca_Neutralization
+    productFormula: CaCl2 + 2H2O
+    productName: "Neutralizare Ca(OH)\u2082 + HCl"
+    productIupac: "Clorur\u0103 de calciu \u0219i Ap\u0103"
+    reactionEquation: "Ca(OH)\u2082 + 2HCl \u2192 CaCl\u2082 + 2H\u2082O"
+    reactants:
+    - elementSymbol: Ca
+      count: 1
+    - elementSymbol: O
+      count: 1
+    - elementSymbol: H
+      count: 1
+    - elementSymbol: Cl
+      count: 1
+    deltaEnthalpy: -114.6
+    reactionType: 3
+    geometry: 6
+    bondTypeDescription: "Neutralizare Multi-Molecul\u0103 (CaCl\u2082 + 2H\u2082O)"
+    pedagogicalExplanation: "Neutralizarea hidroxidului de calciu cu acid clorhidric produce clorur\u0103 de calciu \u0219i dou\u0103 molecule de ap\u0103 (\u0394H = -114.6 kJ/mol)."
+    primaryVfxColor: {r: 0.35, g: 0.95, b: 0.85, a: 1}
+  - reactionId: R_H2SO4_Neutralization
+    productFormula: Na2SO4 + 2H2O
+    productName: "Neutralizare H\u2082SO\u2084 + NaOH"
+    productIupac: "Sulfat de sodiu \u0219i Ap\u0103"
+    reactionEquation: "H\u2082SO\u2084 + 2NaOH \u2192 Na\u2082SO\u2084 + 2H\u2082O"
+    reactants:
+    - elementSymbol: H
+      count: 1
+    - elementSymbol: S
+      count: 1
+    - elementSymbol: O
+      count: 1
+    - elementSymbol: Na
+      count: 1
+    deltaEnthalpy: -114
+    reactionType: 3
+    geometry: 6
+    bondTypeDescription: "Neutralizare Multi-Molecul\u0103 (Na\u2082SO\u2084 + 2H\u2082O)"
+    pedagogicalExplanation: "Neutralizarea complet\u0103 a acidului sulfuric cu sod\u0103 caustic\u0103 formeaz\u0103 sulfat de sodiu \u0219i ap\u0103 (\u0394H = -114.0 kJ/mol)."
+    primaryVfxColor: {r: 0.95, g: 0.7, b: 0.3, a: 1}

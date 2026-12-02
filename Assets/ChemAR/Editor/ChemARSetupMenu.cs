@@ -115,7 +115,7 @@ namespace ChemAR.Editor
                 lib = ScriptableObject.CreateInstance<XRReferenceImageLibrary>();
                 AssetDatabase.CreateAsset(lib, libPath);
 
-                string[] elements = { "H", "O", "Na", "Cl", "C", "N" };
+                string[] elements = { "H", "O", "Na", "Cl", "C", "N", "S", "Fe", "Ca", "Mg" };
                 for (int i = 0; i < elements.Length; i++)
                 {
                     string sym = elements[i];

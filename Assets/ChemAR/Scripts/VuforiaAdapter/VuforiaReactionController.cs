@@ -294,7 +294,18 @@ namespace ChemAR.VuforiaAdapter
 
             if (!allStationary)
             {
-                candidateHoldTimer = Mathf.Max(0f, candidateHoldTimer - Time.deltaTime * 2.5f);
+                // Gentle decay on mild handheld shake, faster reset on deliberate fast card movement
+                float maxSpeed = 0f;
+                for (int i = 0; i < bestCluster.Count; i++)
+                {
+                    if (bestCluster[i].CurrentLinearSpeed > maxSpeed)
+                    {
+                        maxSpeed = bestCluster[i].CurrentLinearSpeed;
+                    }
+                }
+
+                float decayRate = (maxSpeed > 0.14f) ? 2.5f : 0.75f;
+                candidateHoldTimer = Mathf.Max(0f, candidateHoldTimer - Time.deltaTime * decayRate);
                 if (uiManager != null)
                 {
                     uiManager.ShowReactionProgressHint($"✋ Ține cartonașele nemișcate ({bestReaction.productFormula})", candidateHoldTimer / reactionTriggerDelay, isWarning: false);
@@ -338,10 +349,50 @@ namespace ChemAR.VuforiaAdapter
             if (symbols.Count < 2) return null;
 
             var reaction = ChemistryDatabase.Instance.FindReaction(symbols);
-            if (reaction == null || reaction.reactants == null) return null;
+            if (reaction != null && reaction.reactants != null)
+            {
+                // Build matched subset by picking cards that actually sit close to each other
+                var subset = PickConnectedCardsForReaction(cluster, reaction);
+                if (subset != null)
+                {
+                    matchedCards = subset;
+                    return reaction;
+                }
+            }
 
-            // Filter cluster down to the cards actually participating in the matched reaction
-            matchedCards = new List<VuforiaTrackedCard>();
+            // If full cluster reaction didn't form a connected spatial subset (e.g. O - Cl - C where O and C are far apart),
+            // check adjacent non-overlapping pairs inside the cluster so Cl + O can still react!
+            ReactionData bestPairReaction = null;
+            List<VuforiaTrackedCard> bestPairCards = null;
+            float bestPairDist = float.MaxValue;
+
+            for (int i = 0; i < cluster.Count; i++)
+            {
+                for (int j = i + 1; j < cluster.Count; j++)
+                {
+                    float d = Vector3.Distance(cluster[i].SmoothedPosition, cluster[j].SmoothedPosition);
+                    if (d > reactionDistance) continue;
+                    if (AreCardsOverlapping(cluster[i].SmoothedPosition, cluster[i].SmoothedRotation, cluster[i].Width,
+                                            cluster[j].SmoothedPosition, cluster[j].SmoothedRotation, cluster[j].Width, minReactionDistance))
+                        continue;
+
+                    var pairRx = ChemistryDatabase.Instance.FindReaction(new List<string> { cluster[i].Symbol, cluster[j].Symbol });
+                    if (pairRx != null && d < bestPairDist)
+                    {
+                        bestPairDist = d;
+                        bestPairReaction = pairRx;
+                        bestPairCards = new List<VuforiaTrackedCard> { cluster[i], cluster[j] };
+                    }
+                }
+            }
+
+            matchedCards = bestPairCards;
+            return bestPairReaction;
+        }
+
+        private List<VuforiaTrackedCard> PickConnectedCardsForReaction(List<VuforiaTrackedCard> cluster, ReactionData reaction)
+        {
+            var matched = new List<VuforiaTrackedCard>();
             var usedSymbols = new HashSet<string>();
             for (int i = 0; i < reaction.reactants.Count; i++)
             {
@@ -350,26 +401,44 @@ namespace ChemAR.VuforiaAdapter
                 {
                     if (cluster[j].Symbol == reqSym && usedSymbols.Add(reqSym))
                     {
-                        matchedCards.Add(cluster[j]);
+                        matched.Add(cluster[j]);
                         break;
                     }
                 }
             }
 
-            if (matchedCards.Count < reaction.reactants.Count)
+            if (matched.Count < reaction.reactants.Count) return null;
+
+            // Verify matched cards themselves are spatially connected within reactionDistance (not chained across an unrelated card!)
+            var visited = new bool[matched.Count];
+            var queue = new Queue<int>();
+            visited[0] = true;
+            queue.Enqueue(0);
+            int visitedCount = 0;
+
+            while (queue.Count > 0)
             {
-                matchedCards = null;
-                return null;
+                int cur = queue.Dequeue();
+                visitedCount++;
+                for (int k = 0; k < matched.Count; k++)
+                {
+                    if (visited[k]) continue;
+                    if (Vector3.Distance(matched[cur].SmoothedPosition, matched[k].SmoothedPosition) <= reactionDistance)
+                    {
+                        visited[k] = true;
+                        queue.Enqueue(k);
+                    }
+                }
             }
 
-            return reaction;
+            return visitedCount == matched.Count ? matched : null;
         }
 
-        private void ResetCandidateProgress(bool hideHint = false)
+        private void ResetCandidateProgress(bool hideHint = true)
         {
             activeCandidateKey = null;
             candidateHoldTimer = 0f;
-            if (uiManager != null && (hideHint || activeReactions.Count == 0))
+            if (uiManager != null && hideHint)
             {
                 uiManager.HideReactionProgressHint();
             }

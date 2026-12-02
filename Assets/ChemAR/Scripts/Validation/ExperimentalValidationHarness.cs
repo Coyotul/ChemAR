@@ -223,15 +223,21 @@ namespace ChemAR.Validation
             var rMethane = db.FindReaction(new List<string> { "C", "H" });
             var rCombustion = db.FindReaction(new List<string> { "C", "H", "O" });
             var rNeutralization = db.FindReaction(new List<string> { "H", "Cl", "Na", "O" });
+            var rClO2 = db.FindReaction(new List<string> { "Cl", "O" });
+            var rH2SO4 = db.FindReaction(new List<string> { "H", "S", "O" });
+            var rCaCO3 = db.FindReaction(new List<string> { "Ca", "C", "O" });
+            var rFe2O3 = db.FindReaction(new List<string> { "Fe", "O" });
+            var rMgO = db.FindReaction(new List<string> { "Mg", "O" });
 
             bool okMethane = rMethane != null && rMethane.productFormula == "CH4";
             bool okCombustion = rCombustion != null && rCombustion.reactionId == "R_CH4_Combustion" && rCombustion.productFormula == "CO2 + 2H2O";
             bool okNeutralization = rNeutralization != null && rNeutralization.reactionId == "R_Neutralization" && rNeutralization.productFormula == "NaCl + H2O";
+            bool okNew = rClO2 != null && rH2SO4 != null && rCaCO3 != null && rFe2O3 != null && rMgO != null;
 
             sw.Stop();
-            bool passed = okMethane && okCombustion && okNeutralization;
-            string msg = $"Metan={rMethane?.productFormula}, Ardere={rCombustion?.productFormula}, Neutralizare={rNeutralization?.productFormula}.";
-            RecordResult("7. Multi-Molecule - Ardere Metan & Neutralizare Acido-Bazică", passed, msg, sw.ElapsedMilliseconds);
+            bool passed = okMethane && okCombustion && okNeutralization && okNew;
+            string msg = $"Metan={rMethane?.productFormula}, Ardere={rCombustion?.productFormula}, Neutralizare={rNeutralization?.productFormula}, ClO2={rClO2?.productFormula}, H2SO4={rH2SO4?.productFormula}, CaCO3={rCaCO3?.productFormula}.";
+            RecordResult("7. Multi-Molecule - Ardere Metan, Neutralizare & Elemente Noi", passed, msg, sw.ElapsedMilliseconds);
         }
 
         private void Test8_CardOverlapSafetyGuard()

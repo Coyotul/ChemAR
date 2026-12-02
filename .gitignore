@@ -51,11 +51,9 @@ sysinfo.txt
 # Build outputs
 build1_BackUpThisFolder_ButDontShipItWithYourGame/
 *_BackUpThisFolder_ButDontShipItWithYourGame/
-*.apk
 *.aab
 *.unitypackage
 *.app
-
 # OS
 .DS_Store
 Thumbs.db

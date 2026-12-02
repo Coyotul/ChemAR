@@ -16,7 +16,7 @@ namespace ChemAR.Vuforia.Editor
     [InitializeOnLoad]
     public static class VuforiaSceneSetup
     {
-        private static readonly string[] ElementSymbols = { "H", "O", "Na", "Cl", "C", "N" };
+        private static readonly string[] ElementSymbols = { "H", "O", "Na", "Cl", "C", "N", "S", "Fe", "Ca", "Mg" };
         private const float CardPhysicalWidth = 0.12f; // 12 cm standard printed card width
 
         static VuforiaSceneSetup()
@@ -27,7 +27,7 @@ namespace ChemAR.Vuforia.Editor
             };
         }
 
-        [MenuItem("ChemAR/🎯 Configurare Scenă Vuforia (AR Camera + 6 Image Targets)", false, 0)]
+        [MenuItem("ChemAR/🎯 Configurare Scenă Vuforia (AR Camera + 10 Image Targets)", false, 0)]
         public static void SetupVuforiaSceneMenuItem()
         {
             SetupVuforiaScene(showDialog: true);
@@ -168,9 +168,9 @@ namespace ChemAR.Vuforia.Editor
                 var config = VuforiaConfiguration.Instance;
                 if (config != null)
                 {
-                    config.Vuforia.MaxSimultaneousImageTargets = 6;
+                    config.Vuforia.MaxSimultaneousImageTargets = 10;
                     EditorUtility.SetDirty(config);
-                    Debug.Log("[ChemAR] Vuforia Max Simultaneous Image Targets setat la 6.");
+                    Debug.Log("[ChemAR] Vuforia Max Simultaneous Image Targets setat la 10.");
                 }
             }
             catch (System.Exception ex)

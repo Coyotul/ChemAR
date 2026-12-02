@@ -38,8 +38,8 @@ namespace ChemAR.VuforiaAdapter
         [SerializeField] private float maxExtendedTrackingSeconds = 1.5f;
 
         [Header("Motion & Stillness Thresholds")]
-        [SerializeField] private float stationaryLinearSpeedThreshold = 0.06f; // 6 cm/s
-        [SerializeField] private float stationaryAngularSpeedThreshold = 35f; // deg/s
+        [SerializeField] private float stationaryLinearSpeedThreshold = 0.085f; // 8.5 cm/s (tolerant to handheld phone tremor)
+        [SerializeField] private float stationaryAngularSpeedThreshold = 55f; // deg/s
 
         [Header("Optical Verification")]
         [Tooltip("Validate that the observed color family matches the expected element card")]
@@ -313,26 +313,48 @@ namespace ChemAR.VuforiaAdapter
             float dt = Time.deltaTime;
             if (dt <= 0.0001f) return;
 
+            // Update smoothed pose first so velocity checks ignore 1-frame raw Vuforia micro-jitter
+            Vector3 targetPos = transform.position;
+            Quaternion targetRot = transform.rotation;
+
+            if (!hasSmoothedPose)
+            {
+                smoothedWorldPos = targetPos;
+                smoothedWorldRot = targetRot;
+                hasSmoothedPose = true;
+            }
+            else
+            {
+                float speedFactor = Mathf.Clamp01(CurrentLinearSpeed / 0.35f);
+                float posRate = Mathf.Lerp(10f, 32f, speedFactor);
+                float rotRate = Mathf.Lerp(10f, 28f, speedFactor);
+
+                float posAlpha = 1f - Mathf.Exp(-posRate * dt);
+                float rotAlpha = 1f - Mathf.Exp(-rotRate * dt);
+
+                smoothedWorldPos = Vector3.Lerp(smoothedWorldPos, targetPos, posAlpha);
+                smoothedWorldRot = Quaternion.Slerp(smoothedWorldRot, targetRot, rotAlpha);
+            }
+
             if (!hasPrevFramePose)
             {
-                prevFrameRawPos = transform.position;
-                prevFrameRawRot = transform.rotation;
+                prevFrameRawPos = smoothedWorldPos;
+                prevFrameRawRot = smoothedWorldRot;
                 hasPrevFramePose = true;
                 CurrentLinearSpeed = 0f;
                 CurrentAngularSpeed = 0f;
                 return;
             }
 
-            float instLinear = Vector3.Distance(transform.position, prevFrameRawPos) / dt;
-            float instAngular = Quaternion.Angle(transform.rotation, prevFrameRawRot) / dt;
+            float instLinear = Vector3.Distance(smoothedWorldPos, prevFrameRawPos) / dt;
+            float instAngular = Quaternion.Angle(smoothedWorldRot, prevFrameRawRot) / dt;
 
-            // Smooth instantaneous speed so brief 1-frame Vuforia noise doesn't spike velocity
-            float ema = 1f - Mathf.Exp(-10f * dt);
+            float ema = 1f - Mathf.Exp(-8f * dt);
             CurrentLinearSpeed = Mathf.Lerp(CurrentLinearSpeed, instLinear, ema);
             CurrentAngularSpeed = Mathf.Lerp(CurrentAngularSpeed, instAngular, ema);
 
-            prevFrameRawPos = transform.position;
-            prevFrameRawRot = transform.rotation;
+            prevFrameRawPos = smoothedWorldPos;
+            prevFrameRawRot = smoothedWorldRot;
 
             if (isTracked && CurrentLinearSpeed <= stationaryLinearSpeedThreshold && CurrentAngularSpeed <= stationaryAngularSpeedThreshold)
             {
@@ -348,31 +370,10 @@ namespace ChemAR.VuforiaAdapter
         {
             if (!isTracked || childAtomVisualizer == null || !childAtomVisualizer.gameObject.activeSelf)
             {
-                hasSmoothedPose = false;
                 return;
             }
 
-            if (!hasSmoothedPose)
-            {
-                smoothedWorldPos = transform.position;
-                smoothedWorldRot = transform.rotation;
-                hasSmoothedPose = true;
-            }
-            else
-            {
-                // Adaptive EMA: low alpha when card is still (suppresses Vuforia jitter), high alpha when moving fast
-                float speedFactor = Mathf.Clamp01(CurrentLinearSpeed / 0.35f);
-                float posRate = Mathf.Lerp(10f, 32f, speedFactor);
-                float rotRate = Mathf.Lerp(10f, 28f, speedFactor);
-
-                float posAlpha = 1f - Mathf.Exp(-posRate * Time.deltaTime);
-                float rotAlpha = 1f - Mathf.Exp(-rotRate * Time.deltaTime);
-
-                smoothedWorldPos = Vector3.Lerp(smoothedWorldPos, transform.position, posAlpha);
-                smoothedWorldRot = Quaternion.Slerp(smoothedWorldRot, transform.rotation, rotAlpha);
-            }
-
-            childAtomVisualizer.transform.SetPositionAndRotation(smoothedWorldPos, smoothedWorldRot);
+            childAtomVisualizer.transform.SetPositionAndRotation(SmoothedPosition, SmoothedRotation);
         }
 
         private bool IsPositionOccupiedOrDisputed()
@@ -586,7 +587,7 @@ namespace ChemAR.VuforiaAdapter
                     sampleTexture = new Texture2D(1, 1, TextureFormat.RGB24, false);
                 }
 
-                int redVotes = 0, greenVotes = 0, cyanVotes = 0, deepBlueVotes = 0, purpleVotes = 0, neutralDarkVotes = 0;
+                int redVotes = 0, orangeVotes = 0, yellowVotes = 0, greenVotes = 0, tealVotes = 0, cyanVotes = 0, deepBlueVotes = 0, purpleVotes = 0, magentaVotes = 0, neutralDarkVotes = 0;
                 int validSamples = 0;
 
                 for (int i = 0; i < samplePointsLocal.Length; i++)
@@ -626,10 +627,14 @@ namespace ChemAR.VuforiaAdapter
                                 float ng = g / sum;
                                 float nb = b / sum;
 
-                                if (nr > 0.44f && nr > ng * 1.25f && nr > nb * 1.25f) redVotes++;
-                                else if (ng > 0.39f && ng > nr * 1.18f && ng > nb * 1.12f) greenVotes++;
+                                if (nr > 0.35f && ng > 0.30f && nb < 0.20f) yellowVotes++;
+                                else if (nr > 0.44f && ng >= 0.19f && ng <= 0.32f && nb < 0.18f) orangeVotes++;
+                                else if (nr > 0.44f && nr > ng * 1.25f && nr > nb * 1.25f) redVotes++;
+                                else if (nr > 0.36f && nb > 0.24f && ng < 0.24f) magentaVotes++;
+                                else if (ng > 0.39f && ng > nr * 1.18f && ng > nb * 1.15f) greenVotes++;
+                                else if (ng > 0.33f && nb > 0.31f && nr < 0.23f && ng >= nb * 0.90f) tealVotes++;
                                 else if (nr > 0.27f && nb > 0.34f && ng < 0.28f) purpleVotes++;
-                                else if (nb > 0.34f && ng > 0.28f && nr < 0.24f) cyanVotes++;
+                                else if (nb > 0.34f && ng > 0.26f && nr < 0.24f) cyanVotes++;
                                 else if (nb > 0.42f && ng < 0.30f && nr < 0.24f) deepBlueVotes++;
                             }
                         }
@@ -651,24 +656,39 @@ namespace ChemAR.VuforiaAdapter
                     {
                         case "O":
                             exactMatch = redVotes > 0 && greenVotes == 0 && deepBlueVotes == 0 && cyanVotes == 0;
-                            contradiction = (greenVotes + deepBlueVotes + cyanVotes + purpleVotes) >= 2 && redVotes == 0;
+                            contradiction = (greenVotes + deepBlueVotes + cyanVotes + purpleVotes + yellowVotes) >= 2 && (redVotes + orangeVotes) == 0;
+                            break;
+                        case "Fe":
+                            exactMatch = (orangeVotes + redVotes) > 0 && greenVotes == 0 && deepBlueVotes == 0 && cyanVotes == 0;
+                            contradiction = (greenVotes + deepBlueVotes + cyanVotes + purpleVotes) >= 2 && (orangeVotes + redVotes + yellowVotes) == 0;
+                            break;
+                        case "S":
+                            exactMatch = yellowVotes > 0 && greenVotes == 0 && deepBlueVotes == 0 && purpleVotes == 0;
+                            contradiction = (deepBlueVotes + cyanVotes + purpleVotes) >= 2 && (yellowVotes + orangeVotes) == 0;
+                            break;
+                        case "Ca":
+                            exactMatch = (magentaVotes + redVotes + purpleVotes) > 0 && greenVotes == 0 && yellowVotes == 0;
+                            contradiction = (greenVotes + yellowVotes + cyanVotes + deepBlueVotes) >= 2 && (magentaVotes + redVotes + purpleVotes) == 0;
+                            break;
+                        case "Mg":
+                            exactMatch = (tealVotes + greenVotes + cyanVotes) > 0 && redVotes == 0 && yellowVotes == 0 && purpleVotes == 0;
+                            contradiction = (redVotes + orangeVotes + yellowVotes + purpleVotes) >= 2 && (tealVotes + greenVotes + cyanVotes) == 0;
                             break;
                         case "Cl":
                             exactMatch = greenVotes > 0 && redVotes == 0 && purpleVotes == 0;
-                            contradiction = (redVotes + purpleVotes + deepBlueVotes) >= 2 && greenVotes == 0;
+                            contradiction = (redVotes + orangeVotes + purpleVotes + deepBlueVotes) >= 2 && (greenVotes + tealVotes) == 0;
                             break;
                         case "Na":
                             exactMatch = purpleVotes > 0 && greenVotes == 0 && redVotes == 0;
-                            contradiction = (greenVotes + redVotes) >= 2 && purpleVotes == 0;
+                            contradiction = (greenVotes + yellowVotes) >= 2 && (purpleVotes + magentaVotes) == 0;
                             break;
                         case "H":
                             exactMatch = cyanVotes > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0;
-                            // Allow soft blue family match under warm lighting if no spatial conflict
-                            if (!exactMatch && deepBlueVotes > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0 && !IsPositionOccupiedOrDisputed())
+                            if (!exactMatch && (deepBlueVotes + tealVotes) > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0 && !IsPositionOccupiedOrDisputed())
                             {
                                 isColorVerified = true;
                             }
-                            contradiction = (redVotes + greenVotes + purpleVotes) >= 2 && (cyanVotes + deepBlueVotes) == 0;
+                            contradiction = (redVotes + orangeVotes + yellowVotes + greenVotes + purpleVotes) >= 2 && (cyanVotes + deepBlueVotes + tealVotes) == 0;
                             break;
                         case "N":
                             exactMatch = deepBlueVotes > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0;
@@ -676,10 +696,10 @@ namespace ChemAR.VuforiaAdapter
                             {
                                 isColorVerified = true;
                             }
-                            contradiction = (redVotes + greenVotes + purpleVotes) >= 2 && (deepBlueVotes + cyanVotes) == 0;
+                            contradiction = (redVotes + orangeVotes + yellowVotes + greenVotes + purpleVotes) >= 2 && (deepBlueVotes + cyanVotes) == 0;
                             break;
                         case "C":
-                            int vividTotal = redVotes + greenVotes + purpleVotes + cyanVotes + deepBlueVotes;
+                            int vividTotal = redVotes + orangeVotes + yellowVotes + greenVotes + tealVotes + purpleVotes + magentaVotes + cyanVotes + deepBlueVotes;
                             exactMatch = neutralDarkVotes > 0 && vividTotal == 0;
                             contradiction = vividTotal >= 2;
                             break;
@@ -719,14 +739,19 @@ namespace ChemAR.VuforiaAdapter
             if (upper.Contains("NACL")) return "NaCl";
             if (upper.Contains("NA")) return "Na";
             if (upper.Contains("CL")) return "Cl";
+            if (upper.Contains("FE")) return "Fe";
+            if (upper.Contains("CA")) return "Ca";
+            if (upper.Contains("MG")) return "Mg";
             if (upper.Contains("CO2")) return "CO2";
             if (upper.Contains("H2O")) return "H2O";
             if (upper.Contains("NH3")) return "NH3";
             if (upper.Contains("NO2")) return "NO2";
+            if (upper.Contains("SO2")) return "SO2";
             if (upper.EndsWith("_H") || upper.Contains("HIDROGEN") || upper.Contains("HYDROGEN")) return "H";
             if (upper.EndsWith("_O") || upper.Contains("OXIGEN") || upper.Contains("OXYGEN")) return "O";
             if (upper.EndsWith("_C") || upper.Contains("CARBON")) return "C";
             if (upper.EndsWith("_N") || upper.Contains("AZOT") || upper.Contains("NITROGEN")) return "N";
+            if (upper.EndsWith("_S") || upper.Contains("SULF") || upper.Contains("SULFUR")) return "S";
 
             int underscore = name.LastIndexOf('_');
             if (underscore >= 0 && underscore < name.Length - 1)
