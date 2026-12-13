@@ -560,12 +560,14 @@ namespace ChemAR.VuforiaAdapter
             int checks = 0;
             Vector3[] samplePointsLocal =
             {
-                new Vector3(-cardWidth * 0.18f, 0f, cardWidth * 0.39f),  // Top banner left
-                new Vector3( cardWidth * 0.18f, 0f, cardWidth * 0.39f),  // Top banner right
-                new Vector3(-cardWidth * 0.18f, 0f, -cardWidth * 0.39f), // Bottom banner left
-                new Vector3( cardWidth * 0.18f, 0f, -cardWidth * 0.39f), // Bottom banner right
-                new Vector3(-cardWidth * 0.41f, 0f, 0f),                 // Left accent zone
-                new Vector3( cardWidth * 0.41f, 0f, 0f)                  // Right accent zone
+                new Vector3(-cardWidth * 0.22f, 0f,  cardWidth * 0.39f),  // Top banner left
+                new Vector3( cardWidth * 0.22f, 0f,  cardWidth * 0.39f),  // Top banner right
+                new Vector3(-cardWidth * 0.22f, 0f, -cardWidth * 0.39f),  // Bottom banner left
+                new Vector3( cardWidth * 0.22f, 0f, -cardWidth * 0.39f),  // Bottom banner right
+                new Vector3( 0f,                0f,  cardWidth * 0.435f), // Top outer border/banner edge
+                new Vector3( 0f,                0f, -cardWidth * 0.435f), // Bottom outer border/banner edge
+                new Vector3(-cardWidth * 0.41f, 0f,  0f),                 // Left accent zone
+                new Vector3( cardWidth * 0.41f, 0f,  0f)                  // Right accent zone
             };
 
             while (rawTracked && !isTracked && checks < 5)
@@ -587,7 +589,7 @@ namespace ChemAR.VuforiaAdapter
                     sampleTexture = new Texture2D(1, 1, TextureFormat.RGB24, false);
                 }
 
-                int redVotes = 0, orangeVotes = 0, yellowVotes = 0, greenVotes = 0, tealVotes = 0, cyanVotes = 0, deepBlueVotes = 0, purpleVotes = 0, magentaVotes = 0, neutralDarkVotes = 0;
+                var votes = new OpticalColorClassifier.ColorVoteHistogram();
                 int validSamples = 0;
 
                 for (int i = 0; i < samplePointsLocal.Length; i++)
@@ -603,40 +605,8 @@ namespace ChemAR.VuforiaAdapter
                         {
                             sampleTexture.ReadPixels(new Rect((int)screenPos.x, (int)screenPos.y, 1, 1), 0, 0);
                             Color c = sampleTexture.GetPixel(0, 0);
-
-                            float r = c.r, g = c.g, b = c.b;
-                            float maxVal = Mathf.Max(r, Mathf.Max(g, b));
-                            float minVal = Mathf.Min(r, Mathf.Min(g, b));
-                            float sat = (maxVal > 0.001f) ? (maxVal - minVal) / maxVal : 0f;
-
-                            // Skip bright white paper / glare and pure black ink
-                            if (r > 0.88f && g > 0.88f && b > 0.88f) continue;
-                            if (maxVal < 0.06f) continue;
-
-                            validSamples++;
-
-                            if (maxVal < 0.45f && sat < 0.22f)
-                            {
-                                neutralDarkVotes++;
-                            }
-
-                            if (sat >= 0.20f)
-                            {
-                                float sum = r + g + b + 0.001f;
-                                float nr = r / sum;
-                                float ng = g / sum;
-                                float nb = b / sum;
-
-                                if (nr > 0.35f && ng > 0.30f && nb < 0.20f) yellowVotes++;
-                                else if (nr > 0.44f && ng >= 0.19f && ng <= 0.32f && nb < 0.18f) orangeVotes++;
-                                else if (nr > 0.44f && nr > ng * 1.25f && nr > nb * 1.25f) redVotes++;
-                                else if (nr > 0.36f && nb > 0.24f && ng < 0.24f) magentaVotes++;
-                                else if (ng > 0.39f && ng > nr * 1.18f && ng > nb * 1.15f) greenVotes++;
-                                else if (ng > 0.33f && nb > 0.31f && nr < 0.23f && ng >= nb * 0.90f) tealVotes++;
-                                else if (nr > 0.27f && nb > 0.34f && ng < 0.28f) purpleVotes++;
-                                else if (nb > 0.34f && ng > 0.26f && nr < 0.24f) cyanVotes++;
-                                else if (nb > 0.42f && ng < 0.30f && nr < 0.24f) deepBlueVotes++;
-                            }
+                            OpticalColorClassifier.TallyColorSample(c, ref votes, out bool counted);
+                            if (counted) validSamples++;
                         }
                         catch
                         {
@@ -649,66 +619,19 @@ namespace ChemAR.VuforiaAdapter
 
                 if (validSamples > 0)
                 {
-                    bool exactMatch = false;
-                    bool contradiction = false;
-
-                    switch (elementSymbol)
-                    {
-                        case "O":
-                            exactMatch = redVotes > 0 && greenVotes == 0 && deepBlueVotes == 0 && cyanVotes == 0;
-                            contradiction = (greenVotes + deepBlueVotes + cyanVotes + purpleVotes + yellowVotes) >= 2 && (redVotes + orangeVotes) == 0;
-                            break;
-                        case "Fe":
-                            exactMatch = (orangeVotes + redVotes) > 0 && greenVotes == 0 && deepBlueVotes == 0 && cyanVotes == 0;
-                            contradiction = (greenVotes + deepBlueVotes + cyanVotes + purpleVotes) >= 2 && (orangeVotes + redVotes + yellowVotes) == 0;
-                            break;
-                        case "S":
-                            exactMatch = yellowVotes > 0 && greenVotes == 0 && deepBlueVotes == 0 && purpleVotes == 0;
-                            contradiction = (deepBlueVotes + cyanVotes + purpleVotes) >= 2 && (yellowVotes + orangeVotes) == 0;
-                            break;
-                        case "Ca":
-                            exactMatch = (magentaVotes + redVotes + purpleVotes) > 0 && greenVotes == 0 && yellowVotes == 0;
-                            contradiction = (greenVotes + yellowVotes + cyanVotes + deepBlueVotes) >= 2 && (magentaVotes + redVotes + purpleVotes) == 0;
-                            break;
-                        case "Mg":
-                            exactMatch = (tealVotes + greenVotes + cyanVotes) > 0 && redVotes == 0 && yellowVotes == 0 && purpleVotes == 0;
-                            contradiction = (redVotes + orangeVotes + yellowVotes + purpleVotes) >= 2 && (tealVotes + greenVotes + cyanVotes) == 0;
-                            break;
-                        case "Cl":
-                            exactMatch = greenVotes > 0 && redVotes == 0 && purpleVotes == 0;
-                            contradiction = (redVotes + orangeVotes + purpleVotes + deepBlueVotes) >= 2 && (greenVotes + tealVotes) == 0;
-                            break;
-                        case "Na":
-                            exactMatch = purpleVotes > 0 && greenVotes == 0 && redVotes == 0;
-                            contradiction = (greenVotes + yellowVotes) >= 2 && (purpleVotes + magentaVotes) == 0;
-                            break;
-                        case "H":
-                            exactMatch = cyanVotes > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0;
-                            if (!exactMatch && (deepBlueVotes + tealVotes) > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0 && !IsPositionOccupiedOrDisputed())
-                            {
-                                isColorVerified = true;
-                            }
-                            contradiction = (redVotes + orangeVotes + yellowVotes + greenVotes + purpleVotes) >= 2 && (cyanVotes + deepBlueVotes + tealVotes) == 0;
-                            break;
-                        case "N":
-                            exactMatch = deepBlueVotes > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0;
-                            if (!exactMatch && cyanVotes > 0 && redVotes == 0 && greenVotes == 0 && purpleVotes == 0 && !IsPositionOccupiedOrDisputed())
-                            {
-                                isColorVerified = true;
-                            }
-                            contradiction = (redVotes + orangeVotes + yellowVotes + greenVotes + purpleVotes) >= 2 && (deepBlueVotes + cyanVotes) == 0;
-                            break;
-                        case "C":
-                            int vividTotal = redVotes + orangeVotes + yellowVotes + greenVotes + tealVotes + purpleVotes + magentaVotes + cyanVotes + deepBlueVotes;
-                            exactMatch = neutralDarkVotes > 0 && vividTotal == 0;
-                            contradiction = vividTotal >= 2;
-                            break;
-                        default:
-                            exactMatch = true;
-                            break;
-                    }
+                    OpticalColorClassifier.EvaluateElementColor(
+                        elementSymbol,
+                        in votes,
+                        IsPositionOccupiedOrDisputed(),
+                        out bool exactMatch,
+                        out bool fallbackVerified,
+                        out bool contradiction);
 
                     opticalContradictionDetected = contradiction;
+                    if (fallbackVerified)
+                    {
+                        isColorVerified = true;
+                    }
                     if (exactMatch)
                     {
                         opticalMatchConfirmedExact = true;

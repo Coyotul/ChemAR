@@ -120,70 +120,70 @@ namespace ChemAR.Core
             // 1. Elemente
             targetElements.Add(new ElementData(
                 "H", "Hidrogen", 1, 1.008f, 1, 2.20f,
-                new Color(0.95f, 0.95f, 0.98f), 0.038f,
+                new Color(0.95f, 0.95f, 0.98f), 0.032f,
                 ElementCategory.Nonmetal,
                 "Cel mai ușor element chimic. 1 proton și 1 electron de valență."
             ));
 
             targetElements.Add(new ElementData(
                 "O", "Oxigen", 8, 15.999f, 2, 3.44f,
-                new Color(0.90f, 0.22f, 0.21f), 0.052f,
+                new Color(0.90f, 0.22f, 0.21f), 0.048f,
                 ElementCategory.Nonmetal,
                 "Element electronegativ esențial arderii și respirației. Valența standard: 2."
             ));
 
             targetElements.Add(new ElementData(
                 "Na", "Sodiu", 11, 22.990f, 1, 0.93f,
-                new Color(0.58f, 0.20f, 0.75f), 0.070f,
+                new Color(0.58f, 0.20f, 0.75f), 0.075f,
                 ElementCategory.AlkaliMetal,
                 "Metal alcalin foarte reactiv. Cedează ușor 1 electron (Na+)."
             ));
 
             targetElements.Add(new ElementData(
                 "Cl", "Clor", 17, 35.450f, 1, 3.16f,
-                new Color(0.18f, 0.70f, 0.28f), 0.062f,
+                new Color(0.18f, 0.70f, 0.28f), 0.058f,
                 ElementCategory.Halogen,
                 "Halogen reactiv. Acceptă 1 electron devenind anion clorură (Cl-)."
             ));
 
             targetElements.Add(new ElementData(
                 "C", "Carbon", 6, 12.011f, 4, 2.55f,
-                new Color(0.18f, 0.18f, 0.20f), 0.055f,
+                new Color(0.18f, 0.18f, 0.20f), 0.052f,
                 ElementCategory.Nonmetal,
                 "Baza chimiei organice. Tetravalent (valența 4)."
             ));
 
             targetElements.Add(new ElementData(
                 "N", "Azot", 7, 14.007f, 3, 3.04f,
-                new Color(0.12f, 0.45f, 0.90f), 0.048f,
+                new Color(0.12f, 0.45f, 0.90f), 0.050f,
                 ElementCategory.Nonmetal,
                 "Gaz diatomic, 78% din atmosferă. Trivalent (valența 3)."
             ));
 
             targetElements.Add(new ElementData(
                 "S", "Sulf", 16, 32.060f, 2, 2.58f,
-                new Color(0.92f, 0.72f, 0.08f), 0.056f,
+                new Color(0.92f, 0.72f, 0.08f), 0.058f,
                 ElementCategory.Nonmetal,
                 "Nemetal galben esențial în acidul sulfuric și compușii organici."
             ));
 
             targetElements.Add(new ElementData(
                 "Fe", "Fier", 26, 55.845f, 3, 1.83f,
-                new Color(0.92f, 0.36f, 0.08f), 0.064f,
+                new Color(0.92f, 0.36f, 0.08f), 0.068f,
                 ElementCategory.TransitionMetal,
                 "Metal de tranziție magnetic, formează oxizi (rugină) și sulfuri."
             ));
 
             targetElements.Add(new ElementData(
                 "Ca", "Calciu", 20, 40.078f, 2, 1.00f,
-                new Color(0.86f, 0.16f, 0.48f), 0.068f,
+                new Color(0.86f, 0.16f, 0.48f), 0.078f,
                 ElementCategory.AlkalineEarth,
                 "Metal alcalino-pământos bivalent (Ca²⁺), bază a calcarului și oaselor."
             ));
 
             targetElements.Add(new ElementData(
                 "Mg", "Magneziu", 12, 24.305f, 2, 1.31f,
-                new Color(0.06f, 0.58f, 0.54f), 0.062f,
+                new Color(0.06f, 0.58f, 0.54f), 0.070f,
                 ElementCategory.AlkalineEarth,
                 "Metal ușor foarte reactiv care arde cu flacără albă intensă."
             ));

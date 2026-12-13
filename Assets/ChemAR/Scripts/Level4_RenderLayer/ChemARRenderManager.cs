@@ -15,6 +15,7 @@ namespace ChemAR.Render
 
         private readonly Dictionary<string, AtomVisualizer> atomVisualizers = new();
         private readonly Dictionary<ReactionInstance, MoleculeVisualizer> moleculeVisualizers = new();
+        private readonly Dictionary<ReactionInstance, GameObject> activeVfxHandles = new();
         private LineRenderer proximityLine;
 
         private void Start()
@@ -95,6 +96,10 @@ namespace ChemAR.Render
                 if (molVis != null && reactionInst != null)
                 {
                     molVis.transform.position = reactionInst.reactionCenter;
+                    if (activeVfxHandles.TryGetValue(reactionInst, out var vfxGo) && vfxGo != null)
+                    {
+                        vfxGo.transform.position = reactionInst.reactionCenter;
+                    }
                 }
             }
 
@@ -186,7 +191,11 @@ namespace ChemAR.Render
             // Trigger thermal VFX
             if (thermalVfxManager != null)
             {
-                thermalVfxManager.TriggerThermalEffect(reaction, center);
+                var vfxHandle = thermalVfxManager.StartReactionEffect(reaction, center);
+                if (vfxHandle != null)
+                {
+                    activeVfxHandles[activeReaction] = vfxHandle;
+                }
             }
         }
 
@@ -196,6 +205,16 @@ namespace ChemAR.Render
             {
                 Destroy(molVis.gameObject);
                 moleculeVisualizers.Remove(instance);
+            }
+
+            if (activeVfxHandles.TryGetValue(instance, out var vfxGo))
+            {
+                if (vfxGo != null)
+                {
+                    if (thermalVfxManager != null) thermalVfxManager.StopReactionEffect(vfxGo);
+                    else Destroy(vfxGo);
+                }
+                activeVfxHandles.Remove(instance);
             }
 
             // Restore atoms

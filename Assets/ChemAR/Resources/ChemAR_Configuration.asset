@@ -25,7 +25,7 @@ MonoBehaviour:
     standardValence: 1
     electronegativity: 2.2
     cpkColor: {r: 0.95, g: 0.95, b: 0.98, a: 1}
-    visualRadius: 0.038
+    visualRadius: 0.032
     category: 0
     pedagogicalNotes: "Cel mai u\u0219or element chimic. 1 proton \u0219i 1 electron
       de valen\u021B\u0103."
@@ -36,7 +36,7 @@ MonoBehaviour:
     standardValence: 2
     electronegativity: 3.44
     cpkColor: {r: 0.9, g: 0.22, b: 0.21, a: 1}
-    visualRadius: 0.052
+    visualRadius: 0.048
     category: 0
     pedagogicalNotes: "Element electronegativ esen\u021Bial arderii \u0219i respira\u021Biei.
       Valen\u021Ba standard: 2."
@@ -47,7 +47,7 @@ MonoBehaviour:
     standardValence: 1
     electronegativity: 0.93
     cpkColor: {r: 0.58, g: 0.2, b: 0.75, a: 1}
-    visualRadius: 0.07
+    visualRadius: 0.075
     category: 2
     pedagogicalNotes: "Metal alcalin foarte reactiv. Cedeaz\u0103 u\u0219or 1 electron
       (Na+)."
@@ -58,7 +58,7 @@ MonoBehaviour:
     standardValence: 1
     electronegativity: 3.16
     cpkColor: {r: 0.18, g: 0.7, b: 0.28, a: 1}
-    visualRadius: 0.062
+    visualRadius: 0.058
     category: 7
     pedagogicalNotes: "Halogen reactiv. Accept\u0103 1 electron devenind anion clorur\u0103
       (Cl-)."
@@ -69,7 +69,7 @@ MonoBehaviour:
     standardValence: 4
     electronegativity: 2.55
     cpkColor: {r: 0.18, g: 0.18, b: 0.2, a: 1}
-    visualRadius: 0.055
+    visualRadius: 0.052
     category: 0
     pedagogicalNotes: "Baza chimiei organice. Tetravalent (valen\u021Ba 4)."
   - symbol: N
@@ -79,7 +79,7 @@ MonoBehaviour:
     standardValence: 3
     electronegativity: 3.04
     cpkColor: {r: 0.12, g: 0.45, b: 0.9, a: 1}
-    visualRadius: 0.048
+    visualRadius: 0.05
     category: 0
     pedagogicalNotes: "Gaz diatomic, 78% din atmosfer\u0103. Trivalent (valen\u021Ba
       3)."
@@ -90,7 +90,7 @@ MonoBehaviour:
     standardValence: 2
     electronegativity: 2.58
     cpkColor: {r: 0.92, g: 0.72, b: 0.08, a: 1}
-    visualRadius: 0.056
+    visualRadius: 0.058
     category: 0
     pedagogicalNotes: "Nemetal galben esen\u021Bial \u00EEn acidul sulfuric \u0219i compu\u0219ii organici."
   - symbol: Fe
@@ -100,7 +100,7 @@ MonoBehaviour:
     standardValence: 3
     electronegativity: 1.83
     cpkColor: {r: 0.92, g: 0.36, b: 0.08, a: 1}
-    visualRadius: 0.064
+    visualRadius: 0.068
     category: 4
     pedagogicalNotes: "Metal de tranzi\u021Bie magnetic, formeaz\u0103 oxizi (rugin\u0103) \u0219i sulfuri."
   - symbol: Ca
@@ -110,7 +110,7 @@ MonoBehaviour:
     standardValence: 2
     electronegativity: 1
     cpkColor: {r: 0.86, g: 0.16, b: 0.48, a: 1}
-    visualRadius: 0.068
+    visualRadius: 0.078
     category: 3
     pedagogicalNotes: "Metal alcalino-p\u0103m\u00E2ntos bivalent (Ca\u00B2\u207A), baz\u0103 a calcarului \u0219i oaselor."
   - symbol: Mg
@@ -120,7 +120,7 @@ MonoBehaviour:
     standardValence: 2
     electronegativity: 1.31
     cpkColor: {r: 0.06, g: 0.58, b: 0.54, a: 1}
-    visualRadius: 0.062
+    visualRadius: 0.07
     category: 3
     pedagogicalNotes: "Metal u\u0219or foarte reactiv care arde cu flac\u0103r\u0103 alb\u0103 intens\u0103."
   reactions:

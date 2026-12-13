@@ -153,17 +153,17 @@ namespace ChemAR.Render
             if (elC == null || elW == null) return;
 
             Vector3 cPos = Vector3.zero;
-            ProceduralMeshHelper.CreateSphere($"{centerSym}_Center", root, cPos, elC.visualRadius, elC.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{centerSym}_Center", root, cPos, elC.visualRadius * 0.62f, elC.cpkColor);
 
             float halfRad = (angleDeg * 0.5f) * Mathf.Deg2Rad;
-            float bondLen = 0.085f;
-            Vector3 w1 = new Vector3(-Mathf.Sin(halfRad) * bondLen, -Mathf.Cos(halfRad) * bondLen * 0.7f, 0f);
-            Vector3 w2 = new Vector3( Mathf.Sin(halfRad) * bondLen, -Mathf.Cos(halfRad) * bondLen * 0.7f, 0f);
+            float bondLen = 0.095f;
+            Vector3 w1 = new Vector3(-Mathf.Sin(halfRad) * bondLen, -Mathf.Cos(halfRad) * bondLen, 0f);
+            Vector3 w2 = new Vector3( Mathf.Sin(halfRad) * bondLen, -Mathf.Cos(halfRad) * bondLen, 0f);
 
-            ProceduralMeshHelper.CreateSphere($"{wingSym}_1", root, w1, elW.visualRadius, elW.cpkColor);
-            ProceduralMeshHelper.CreateSphere($"{wingSym}_2", root, w2, elW.visualRadius, elW.cpkColor);
-            ProceduralMeshHelper.CreateBondCylinder("Bond_1", root, cPos, w1, 0.012f, Color.white);
-            ProceduralMeshHelper.CreateBondCylinder("Bond_2", root, cPos, w2, 0.012f, Color.white);
+            ProceduralMeshHelper.CreateSphere($"{wingSym}_1", root, w1, elW.visualRadius * 0.62f, elW.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{wingSym}_2", root, w2, elW.visualRadius * 0.62f, elW.cpkColor);
+            ProceduralMeshHelper.CreateBondCylinder("Bond_1", root, cPos, w1, 0.011f, Color.white);
+            ProceduralMeshHelper.CreateBondCylinder("Bond_2", root, cPos, w2, 0.011f, Color.white);
         }
 
         private void BuildLinearTriatomic(ChemistryDatabase db, Transform parent, string centerSym, string wingSym, bool doubleBond, Vector3 offset, float scale)
@@ -174,13 +174,13 @@ namespace ChemAR.Render
             if (elC == null || elW == null) return;
 
             Vector3 cPos = Vector3.zero;
-            float bondLen = 0.09f;
+            float bondLen = 0.105f;
             Vector3 w1 = new Vector3(-bondLen, 0f, 0f);
             Vector3 w2 = new Vector3( bondLen, 0f, 0f);
 
-            ProceduralMeshHelper.CreateSphere($"{centerSym}_Center", root, cPos, elC.visualRadius, elC.cpkColor);
-            ProceduralMeshHelper.CreateSphere($"{wingSym}_Left", root, w1, elW.visualRadius, elW.cpkColor);
-            ProceduralMeshHelper.CreateSphere($"{wingSym}_Right", root, w2, elW.visualRadius, elW.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{centerSym}_Center", root, cPos, elC.visualRadius * 0.62f, elC.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{wingSym}_Left", root, w1, elW.visualRadius * 0.62f, elW.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{wingSym}_Right", root, w2, elW.visualRadius * 0.62f, elW.cpkColor);
 
             if (doubleBond)
             {
@@ -204,22 +204,22 @@ namespace ChemAR.Render
             var elB = db.GetElement(anSym);
             if (elA == null || elB == null) return;
 
-            float half = 0.042f;
-            Vector3 a1 = new Vector3(-half,  half * 0.5f, 0f);
-            Vector3 b1 = new Vector3( half,  half * 0.5f, 0f);
-            Vector3 b2 = new Vector3(-half, -half * 0.5f, 0f);
-            Vector3 a2 = new Vector3( half, -half * 0.5f, 0f);
+            float half = 0.055f; // 11 cm center-to-center in X and Y so spheres never overlap and ionic bridges stay visible
+            Vector3 a1 = new Vector3(-half,  half, 0f);
+            Vector3 b1 = new Vector3( half,  half, 0f);
+            Vector3 b2 = new Vector3(-half, -half, 0f);
+            Vector3 a2 = new Vector3( half, -half, 0f);
 
-            ProceduralMeshHelper.CreateSphere($"{catSym}_1", root, a1, elA.visualRadius * 0.72f, elA.cpkColor);
-            ProceduralMeshHelper.CreateSphere($"{anSym}_1", root, b1, elB.visualRadius * 0.75f, elB.cpkColor);
-            ProceduralMeshHelper.CreateSphere($"{anSym}_2", root, b2, elB.visualRadius * 0.75f, elB.cpkColor);
-            ProceduralMeshHelper.CreateSphere($"{catSym}_2", root, a2, elA.visualRadius * 0.72f, elA.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{catSym}_1", root, a1, elA.visualRadius * 0.54f, elA.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{anSym}_1", root, b1, elB.visualRadius * 0.54f, elB.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{anSym}_2", root, b2, elB.visualRadius * 0.54f, elB.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{catSym}_2", root, a2, elA.visualRadius * 0.54f, elA.cpkColor);
 
             Color bridgeCol = new Color(0.95f, 0.85f, 0.35f);
-            ProceduralMeshHelper.CreateBondCylinder("IonicBridge_Top", root, a1, b1, 0.010f, bridgeCol);
-            ProceduralMeshHelper.CreateBondCylinder("IonicBridge_Bottom", root, b2, a2, 0.010f, bridgeCol);
-            ProceduralMeshHelper.CreateBondCylinder("IonicBridge_Left", root, a1, b2, 0.010f, bridgeCol);
-            ProceduralMeshHelper.CreateBondCylinder("IonicBridge_Right", root, b1, a2, 0.010f, bridgeCol);
+            ProceduralMeshHelper.CreateBondCylinder("IonicBridge_Top", root, a1, b1, 0.011f, bridgeCol);
+            ProceduralMeshHelper.CreateBondCylinder("IonicBridge_Bottom", root, b2, a2, 0.011f, bridgeCol);
+            ProceduralMeshHelper.CreateBondCylinder("IonicBridge_Left", root, a1, b2, 0.011f, bridgeCol);
+            ProceduralMeshHelper.CreateBondCylinder("IonicBridge_Right", root, b1, a2, 0.011f, bridgeCol);
         }
 
         private void BuildTetrahedralCenter(ChemistryDatabase db, Transform parent, string centerSym, string wingSym, Vector3 offset, float scale)
@@ -230,9 +230,9 @@ namespace ChemAR.Render
             if (elC == null || elW == null) return;
 
             Vector3 cPos = Vector3.zero;
-            ProceduralMeshHelper.CreateSphere($"{centerSym}_Center", root, cPos, elC.visualRadius, elC.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{centerSym}_Center", root, cPos, elC.visualRadius * 0.62f, elC.cpkColor);
 
-            float bondLen = 0.085f;
+            float bondLen = 0.088f;
             Vector3[] dirs =
             {
                 new Vector3( 1f,  1f,  1f).normalized,
@@ -244,7 +244,7 @@ namespace ChemAR.Render
             for (int i = 0; i < dirs.Length; i++)
             {
                 Vector3 wPos = dirs[i] * bondLen;
-                ProceduralMeshHelper.CreateSphere($"{wingSym}_{i + 1}", root, wPos, elW.visualRadius * 0.88f, elW.cpkColor);
+                ProceduralMeshHelper.CreateSphere($"{wingSym}_{i + 1}", root, wPos, elW.visualRadius * 0.62f, elW.cpkColor);
                 ProceduralMeshHelper.CreateBondCylinder($"Bond_{i + 1}", root, cPos, wPos, 0.010f, Color.white);
             }
         }
@@ -255,14 +255,14 @@ namespace ChemAR.Render
             var elH = db.GetElement("H");
 
             Vector3 nPos = new Vector3(0f, 0.04f, 0f);
-            ProceduralMeshHelper.CreateSphere("Nitrogen_Apex", parent, nPos, elN.visualRadius, elN.cpkColor);
+            ProceduralMeshHelper.CreateSphere("Nitrogen_Apex", parent, nPos, elN.visualRadius * 0.62f, elN.cpkColor);
 
-            float baseRadius = 0.07f;
+            float baseRadius = 0.072f;
             for (int i = 0; i < 3; i++)
             {
                 float angle = i * (Mathf.PI * 2f / 3f);
                 Vector3 hPos = new Vector3(Mathf.Cos(angle) * baseRadius, -0.02f, Mathf.Sin(angle) * baseRadius);
-                ProceduralMeshHelper.CreateSphere($"Hydrogen_{i + 1}", parent, hPos, elH.visualRadius, elH.cpkColor);
+                ProceduralMeshHelper.CreateSphere($"Hydrogen_{i + 1}", parent, hPos, elH.visualRadius * 0.62f, elH.cpkColor);
                 ProceduralMeshHelper.CreateBondCylinder($"Bond_{i + 1}", parent, nPos, hPos, 0.01f, Color.white);
             }
         }
@@ -273,11 +273,11 @@ namespace ChemAR.Render
             var elB = db.GetElement(symB);
             if (elA == null || elB == null) return;
 
-            Vector3 pA = new Vector3(-0.045f, 0f, 0f);
-            Vector3 pB = new Vector3( 0.045f, 0f, 0f);
+            Vector3 pA = new Vector3(-0.055f, 0f, 0f);
+            Vector3 pB = new Vector3( 0.055f, 0f, 0f);
 
-            ProceduralMeshHelper.CreateSphere(symA, parent, pA, elA.visualRadius, elA.cpkColor);
-            ProceduralMeshHelper.CreateSphere(symB, parent, pB, elB.visualRadius, elB.cpkColor);
+            ProceduralMeshHelper.CreateSphere(symA, parent, pA, elA.visualRadius * 0.65f, elA.cpkColor);
+            ProceduralMeshHelper.CreateSphere(symB, parent, pB, elB.visualRadius * 0.65f, elB.cpkColor);
             ProceduralMeshHelper.CreateBondCylinder("Bond", parent, pA, pB, 0.012f, Color.white);
         }
 
@@ -287,13 +287,13 @@ namespace ChemAR.Render
             var elO = db.GetElement("O");
             var elH = db.GetElement("H");
 
-            Vector3 naPos = new Vector3(-0.075f, 0f, 0f);
+            Vector3 naPos = new Vector3(-0.088f, 0f, 0f);
             Vector3 oPos = new Vector3(0.015f, 0f, 0f);
-            Vector3 hPos = new Vector3(0.085f, 0.03f, 0f);
+            Vector3 hPos = new Vector3(0.095f, 0.035f, 0f);
 
-            ProceduralMeshHelper.CreateSphere("Sodium_Ion", parent, naPos, elNa.visualRadius * 0.85f, elNa.cpkColor);
-            ProceduralMeshHelper.CreateSphere("Oxygen_OH", parent, oPos, elO.visualRadius, elO.cpkColor);
-            ProceduralMeshHelper.CreateSphere("Hydrogen_OH", parent, hPos, elH.visualRadius, elH.cpkColor);
+            ProceduralMeshHelper.CreateSphere("Sodium_Ion", parent, naPos, elNa.visualRadius * 0.60f, elNa.cpkColor);
+            ProceduralMeshHelper.CreateSphere("Oxygen_OH", parent, oPos, elO.visualRadius * 0.62f, elO.cpkColor);
+            ProceduralMeshHelper.CreateSphere("Hydrogen_OH", parent, hPos, elH.visualRadius * 0.65f, elH.cpkColor);
 
             ProceduralMeshHelper.CreateBondCylinder("IonicBridge", parent, naPos, oPos, 0.012f, new Color(0.95f, 0.85f, 0.35f));
             ProceduralMeshHelper.CreateBondCylinder("CovalentOH", parent, oPos, hPos, 0.011f, Color.white);
@@ -306,18 +306,18 @@ namespace ChemAR.Render
             var elH = db.GetElement(hSym);
 
             Vector3 cPos = Vector3.zero;
-            ProceduralMeshHelper.CreateSphere(centerSym, parent, cPos, elC.visualRadius * 0.9f, elC.cpkColor);
+            ProceduralMeshHelper.CreateSphere(centerSym, parent, cPos, elC.visualRadius * 0.62f, elC.cpkColor);
 
-            float bondLen = 0.075f;
+            float bondLen = 0.085f;
             Vector3 o1 = new Vector3(0f, bondLen, 0f);
             Vector3 o2 = new Vector3(-bondLen * 0.866f, -bondLen * 0.5f, 0f);
             Vector3 o3 = new Vector3( bondLen * 0.866f, -bondLen * 0.5f, 0f);
-            Vector3 hPos = o3 + new Vector3(0.052f, 0.015f, 0f);
+            Vector3 hPos = o3 + new Vector3(0.062f, 0.018f, 0f);
 
-            ProceduralMeshHelper.CreateSphere($"{outerSym}_1", parent, o1, elO.visualRadius * 0.85f, elO.cpkColor);
-            ProceduralMeshHelper.CreateSphere($"{outerSym}_2", parent, o2, elO.visualRadius * 0.85f, elO.cpkColor);
-            ProceduralMeshHelper.CreateSphere($"{outerSym}_3", parent, o3, elO.visualRadius * 0.85f, elO.cpkColor);
-            ProceduralMeshHelper.CreateSphere(hSym, parent, hPos, elH.visualRadius * 0.85f, elH.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{outerSym}_1", parent, o1, elO.visualRadius * 0.60f, elO.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{outerSym}_2", parent, o2, elO.visualRadius * 0.60f, elO.cpkColor);
+            ProceduralMeshHelper.CreateSphere($"{outerSym}_3", parent, o3, elO.visualRadius * 0.60f, elO.cpkColor);
+            ProceduralMeshHelper.CreateSphere(hSym, parent, hPos, elH.visualRadius * 0.62f, elH.cpkColor);
 
             ProceduralMeshHelper.CreateBondCylinder("Bond_1", parent, cPos, o1, 0.011f, Color.gray);
             ProceduralMeshHelper.CreateBondCylinder("Bond_2", parent, cPos, o2, 0.011f, Color.gray);
@@ -332,9 +332,9 @@ namespace ChemAR.Render
             var elH = db.GetElement("H");
 
             Vector3 sPos = Vector3.zero;
-            ProceduralMeshHelper.CreateSphere("Sulfur_Center", parent, sPos, elS.visualRadius, elS.cpkColor);
+            ProceduralMeshHelper.CreateSphere("Sulfur_Center", parent, sPos, elS.visualRadius * 0.64f, elS.cpkColor);
 
-            float bondLen = 0.078f;
+            float bondLen = 0.082f;
             Vector3[] dirs =
             {
                 new Vector3( 1f,  1f,  1f).normalized,
@@ -346,12 +346,12 @@ namespace ChemAR.Render
             for (int i = 0; i < 4; i++)
             {
                 Vector3 oPos = dirs[i] * bondLen;
-                ProceduralMeshHelper.CreateSphere($"Oxygen_{i + 1}", parent, oPos, elO.visualRadius * 0.82f, elO.cpkColor);
+                ProceduralMeshHelper.CreateSphere($"Oxygen_{i + 1}", parent, oPos, elO.visualRadius * 0.62f, elO.cpkColor);
                 ProceduralMeshHelper.CreateBondCylinder($"Bond_SO_{i + 1}", parent, sPos, oPos, 0.010f, i < 2 ? Color.gray : Color.white);
                 if (i >= 2)
                 {
-                    Vector3 hPos = oPos + dirs[i] * 0.048f;
-                    ProceduralMeshHelper.CreateSphere($"Hydrogen_{i - 1}", parent, hPos, elH.visualRadius * 0.82f, elH.cpkColor);
+                    Vector3 hPos = oPos + dirs[i] * 0.052f;
+                    ProceduralMeshHelper.CreateSphere($"Hydrogen_{i - 1}", parent, hPos, elH.visualRadius * 0.62f, elH.cpkColor);
                     ProceduralMeshHelper.CreateBondCylinder($"Bond_OH_{i - 1}", parent, oPos, hPos, 0.009f, Color.white);
                 }
             }
@@ -364,14 +364,14 @@ namespace ChemAR.Render
             if (elC == null || elO == null) return;
 
             Vector3 cPos = Vector3.zero;
-            ProceduralMeshHelper.CreateSphere(centerSym, parent, cPos, elC.visualRadius * 0.9f, elC.cpkColor);
+            ProceduralMeshHelper.CreateSphere(centerSym, parent, cPos, elC.visualRadius * 0.60f, elC.cpkColor);
 
-            float bondLen = 0.08f;
+            float bondLen = 0.095f;
             for (int i = 0; i < 3; i++)
             {
                 float angle = i * (Mathf.PI * 2f / 3f) + Mathf.PI * 0.5f;
                 Vector3 oPos = new Vector3(Mathf.Cos(angle) * bondLen, Mathf.Sin(angle) * bondLen, 0f);
-                ProceduralMeshHelper.CreateSphere($"{outerSym}_{i + 1}", parent, oPos, elO.visualRadius * 0.85f, elO.cpkColor);
+                ProceduralMeshHelper.CreateSphere($"{outerSym}_{i + 1}", parent, oPos, elO.visualRadius * 0.60f, elO.cpkColor);
                 ProceduralMeshHelper.CreateBondCylinder($"Bond_{i + 1}", parent, cPos, oPos, 0.011f, Color.white);
             }
         }
@@ -382,18 +382,18 @@ namespace ChemAR.Render
             var elC = db.GetElement("C");
             var elO = db.GetElement("O");
 
-            Vector3 caPos = new Vector3(-0.085f, 0f, 0f);
-            Vector3 cPos = new Vector3(0.035f, 0f, 0f);
+            Vector3 caPos = new Vector3(-0.10f, 0f, 0f);
+            Vector3 cPos = new Vector3(0.04f, 0f, 0f);
 
-            ProceduralMeshHelper.CreateSphere("Calcium_Ion", parent, caPos, elCa.visualRadius * 0.85f, elCa.cpkColor);
-            ProceduralMeshHelper.CreateSphere("Carbon_Center", parent, cPos, elC.visualRadius * 0.85f, elC.cpkColor);
+            ProceduralMeshHelper.CreateSphere("Calcium_Ion", parent, caPos, elCa.visualRadius * 0.58f, elCa.cpkColor);
+            ProceduralMeshHelper.CreateSphere("Carbon_Center", parent, cPos, elC.visualRadius * 0.58f, elC.cpkColor);
 
-            float bondLen = 0.068f;
+            float bondLen = 0.08f;
             for (int i = 0; i < 3; i++)
             {
                 float angle = i * (Mathf.PI * 2f / 3f);
                 Vector3 oPos = cPos + new Vector3(Mathf.Cos(angle) * bondLen, Mathf.Sin(angle) * bondLen, 0f);
-                ProceduralMeshHelper.CreateSphere($"Oxygen_{i + 1}", parent, oPos, elO.visualRadius * 0.80f, elO.cpkColor);
+                ProceduralMeshHelper.CreateSphere($"Oxygen_{i + 1}", parent, oPos, elO.visualRadius * 0.58f, elO.cpkColor);
                 ProceduralMeshHelper.CreateBondCylinder($"Bond_CO_{i + 1}", parent, cPos, oPos, 0.010f, Color.gray);
             }
 
@@ -405,17 +405,17 @@ namespace ChemAR.Render
             var elFe = db.GetElement("Fe");
             var elO = db.GetElement("O");
 
-            Vector3 fe1 = new Vector3(-0.055f, 0f, 0f);
-            Vector3 fe2 = new Vector3( 0.055f, 0f, 0f);
-            Vector3 oMid = new Vector3(0f, 0.035f, 0f);
-            Vector3 oL = new Vector3(-0.115f, -0.025f, 0f);
-            Vector3 oR = new Vector3( 0.115f, -0.025f, 0f);
+            Vector3 fe1 = new Vector3(-0.065f, 0f, 0f);
+            Vector3 fe2 = new Vector3( 0.065f, 0f, 0f);
+            Vector3 oMid = new Vector3(0f, 0.045f, 0f);
+            Vector3 oL = new Vector3(-0.135f, -0.032f, 0f);
+            Vector3 oR = new Vector3( 0.135f, -0.032f, 0f);
 
-            ProceduralMeshHelper.CreateSphere("Fe_1", parent, fe1, elFe.visualRadius * 0.85f, elFe.cpkColor);
-            ProceduralMeshHelper.CreateSphere("Fe_2", parent, fe2, elFe.visualRadius * 0.85f, elFe.cpkColor);
-            ProceduralMeshHelper.CreateSphere("O_Bridge", parent, oMid, elO.visualRadius * 0.82f, elO.cpkColor);
-            ProceduralMeshHelper.CreateSphere("O_Left", parent, oL, elO.visualRadius * 0.82f, elO.cpkColor);
-            ProceduralMeshHelper.CreateSphere("O_Right", parent, oR, elO.visualRadius * 0.82f, elO.cpkColor);
+            ProceduralMeshHelper.CreateSphere("Fe_1", parent, fe1, elFe.visualRadius * 0.58f, elFe.cpkColor);
+            ProceduralMeshHelper.CreateSphere("Fe_2", parent, fe2, elFe.visualRadius * 0.58f, elFe.cpkColor);
+            ProceduralMeshHelper.CreateSphere("O_Bridge", parent, oMid, elO.visualRadius * 0.58f, elO.cpkColor);
+            ProceduralMeshHelper.CreateSphere("O_Left", parent, oL, elO.visualRadius * 0.58f, elO.cpkColor);
+            ProceduralMeshHelper.CreateSphere("O_Right", parent, oR, elO.visualRadius * 0.58f, elO.cpkColor);
 
             ProceduralMeshHelper.CreateBondCylinder("Bond_1", parent, fe1, oMid, 0.010f, Color.white);
             ProceduralMeshHelper.CreateBondCylinder("Bond_2", parent, fe2, oMid, 0.010f, Color.white);

@@ -21,6 +21,7 @@ namespace ChemAR.Editor
             EditorApplication.delayCall += () =>
             {
                 EnsureConfigurationAssetExists();
+                EnsureVFXLibraryAssetExists();
                 EnsureReferenceImageLibraryExists(forceRecreate: false);
                 EnsureAndroidOpenGLES3();
                 EnsureARBackgroundRendererFeature();
@@ -95,6 +96,49 @@ namespace ChemAR.Editor
                 AssetDatabase.CreateAsset(so, assetPath);
                 AssetDatabase.SaveAssets();
                 Debug.Log("[ChemAR] Fișierul ScriptableObject 'ChemAR_Configuration.asset' a fost generat automat în Assets/ChemAR/Resources/");
+            }
+        }
+
+        [MenuItem("ChemAR/🔥 Actualizează Librăria VFX (Vefects + Kenney)", false, 8)]
+        public static void EnsureVFXLibraryAssetExists()
+        {
+            string dir = Path.Combine(Application.dataPath, "ChemAR", "Resources");
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+
+            string assetPath = "Assets/ChemAR/Resources/ChemAR_VFXLibrary.asset";
+            var lib = AssetDatabase.LoadAssetAtPath<ChemARVFXLibrarySO>(assetPath);
+            bool created = false;
+            if (lib == null)
+            {
+                lib = ScriptableObject.CreateInstance<ChemARVFXLibrarySO>();
+                AssetDatabase.CreateAsset(lib, assetPath);
+                created = true;
+            }
+
+            lib.fireSmallSmokePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Vefects/Free Fire VFX URP/Particles/VFX_Fire_01_Small_Smoke.prefab");
+            lib.fireSmallPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Vefects/Free Fire VFX URP/Particles/VFX_Fire_01_Small.prefab");
+            lib.fireMediumSmokePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Vefects/Free Fire VFX URP/Particles/VFX_Fire_01_Medium_Smoke.prefab");
+
+            const string kenneyRoot = "Assets/kenney_particle-pack/PNG (Transparent)/";
+            lib.flameTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "flame_04.png");
+            lib.flameAltTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "fire_01.png");
+            lib.smokeTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "smoke_04.png");
+            lib.softMistTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "smoke_07.png");
+            lib.sparkTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "Rotated/spark_05_rotated.png");
+            lib.traceTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "Rotated/trace_05_rotated.png");
+            lib.flareTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "flare_01.png");
+            lib.glowTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "light_02.png");
+            lib.ringTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "circle_04.png");
+            lib.bubbleTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "circle_03.png");
+            lib.crystalTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "star_08.png");
+            lib.magicTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "magic_04.png");
+            lib.vortexTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "twirl_02.png");
+
+            EditorUtility.SetDirty(lib);
+            AssetDatabase.SaveAssets();
+            if (created)
+            {
+                Debug.Log("[ChemAR] Librăria VFX 'ChemAR_VFXLibrary.asset' a fost generată automat în Assets/ChemAR/Resources/");
             }
         }
 
@@ -306,13 +350,8 @@ namespace ChemAR.Editor
             Object.DestroyImmediate(testObj);
 
             EditorUtility.DisplayDialog("Validare Experimentală ChemAR",
-                "Toate cele 5 teste de validare experimentală au fost rulate cu succes!\n\n" +
-                "1. Calcul Distanță & Proximitate 3D (Spatial Engine)\n" +
-                "2. Validare Valență & Electronegativitate (Chemistry Logic)\n" +
-                "3. Entalpie ΔH & Transfer Termic (Thermodynamics)\n" +
-                "4. Rezistență la Ocluzie & Grace Period (Risk Management)\n" +
-                "5. Filtrare Jitter & Reflexii (Risk Management)\n\n" +
-                "Verifică fereastra 'Console' din Unity pentru logurile detaliate.",
+                $"Toate cele {harness.TestResults.Count} teste de validare experimentală au fost rulate!\n\n" +
+                "Verifică fereastra 'Console' din Unity pentru logurile detaliate (inclusiv toate cele 25 de reacții, razele atomice și filtrarea cromatică S/Fe/Ca/Mg).",
                 "Am înțeles");
         }
 
@@ -353,6 +392,62 @@ namespace ChemAR.Editor
                 "Vulkan a fost dezactivat conform cerințelor ARCore.\n\n" +
                 "Acum poți relua procesul de Build & Run!",
                 "Perfect");
+        }
+
+        public static void RunBatchSetupAndValidation()
+        {
+            EnsureConfigurationAssetExists();
+            EnsureVFXLibraryAssetExists();
+
+            var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                var urpData = cam.GetComponent<UniversalAdditionalCameraData>();
+                if (urpData == null) urpData = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+                urpData.renderPostProcessing = true;
+                EditorUtility.SetDirty(urpData);
+            }
+
+            // Refresh AtomVisualizers in SampleScene so editor preview reflects proportional atomic radii
+            var db = ChemAR.Chemistry.ChemistryDatabase.Instance;
+            db.SetConfiguration(AssetDatabase.LoadAssetAtPath<ChemistryConfigurationSO>("Assets/ChemAR/Resources/ChemAR_Configuration.asset"));
+            var atomVisualizers = Object.FindObjectsByType<ChemAR.Render.AtomVisualizer>(FindObjectsSortMode.None);
+            foreach (var av in atomVisualizers)
+            {
+                if (av == null || av.transform.parent == null) continue;
+                string pName = av.transform.parent.name;
+                int idx = pName.LastIndexOf('_');
+                string sym = (idx >= 0 && idx < pName.Length - 1) ? pName.Substring(idx + 1).Trim() : null;
+                var el = !string.IsNullOrEmpty(sym) ? db.GetElement(sym) : null;
+                if (el != null)
+                {
+                    av.Initialize(el);
+                    EditorUtility.SetDirty(av.gameObject);
+                }
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+
+            var testObj = new GameObject("TempValidationHarness");
+            var harness = testObj.AddComponent<ExperimentalValidationHarness>();
+            harness.RunAllValidationTests();
+
+            int passed = 0;
+            foreach (var r in harness.TestResults)
+            {
+                if (r.passed) passed++;
+                else Debug.LogError($"[ChemAR Batch Validation FAILED] {r.testName}: {r.details}");
+            }
+            Object.DestroyImmediate(testObj);
+
+            if (passed != harness.TestResults.Count || harness.TestResults.Count == 0)
+            {
+                throw new System.Exception($"ChemAR validation failed: {passed}/{harness.TestResults.Count} passed.");
+            }
+            Debug.Log($"[ChemAR Batch Validation] SUCCES: {passed}/{harness.TestResults.Count} teste promovate!");
         }
 
         [MenuItem("ChemAR/🚀 Build APK Android (ChemAR.apk direct)", false, 7)]

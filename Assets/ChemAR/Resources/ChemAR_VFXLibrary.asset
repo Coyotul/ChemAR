@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d32b121a6a74b3648a5cf90dd0d59d41, type: 3}
+  m_Name: ChemAR_VFXLibrary
+  m_EditorClassIdentifier: ChemAR.Core::ChemAR.Core.ChemARVFXLibrarySO
+  fireSmallSmokePrefab: {fileID: 1781949194303238870, guid: e92a0207ed6f749459a3646c2aaf3cd9, type: 3}
+  fireSmallPrefab: {fileID: 1781949194303238870, guid: 4e35892e4c5444340a0e2189311808e5, type: 3}
+  fireMediumSmokePrefab: {fileID: 8295591563862043295, guid: e01f2e62cf41a3449be2dade3b2c2d79, type: 3}
+  flameTexture: {fileID: 2800000, guid: 863961254e623da409545a9b91dc924a, type: 3}
+  flameAltTexture: {fileID: 2800000, guid: 5716a10d5fedaf6439cd20e82db21ded, type: 3}
+  smokeTexture: {fileID: 2800000, guid: ca8a5daf48c93f1478dfd239dfe2518d, type: 3}
+  softMistTexture: {fileID: 2800000, guid: 8a74596ec6eccb043be394b8adba14b1, type: 3}
+  sparkTexture: {fileID: 2800000, guid: 98cb4c120dfcecf4b87ddaaf057226e5, type: 3}
+  traceTexture: {fileID: 2800000, guid: 99f4dd31a345bdb40a2aa2f97fbf05ec, type: 3}
+  flareTexture: {fileID: 2800000, guid: 6418282384de4d4438939c55da61c806, type: 3}
+  glowTexture: {fileID: 2800000, guid: 49e8b8a68c377194b8a66f467884a3e1, type: 3}
+  ringTexture: {fileID: 2800000, guid: 9e28055bf47aac044bbef5f56d0bd698, type: 3}
+  bubbleTexture: {fileID: 2800000, guid: c0cf5416246a0354cb3b65b2fbd82b75, type: 3}
+  crystalTexture: {fileID: 2800000, guid: 7b4659d3292e5f348a05c6edb55ab4dd, type: 3}
+  magicTexture: {fileID: 2800000, guid: 6ce52ba3b7870a5489f63dd78e9c30e9, type: 3}
+  vortexTexture: {fileID: 2800000, guid: db24003babe04ca49bfd835c5009fa93, type: 3}

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ChemAR.Chemistry;
 using ChemAR.Core;
+using ChemAR.Render;
 using ChemAR.Spatial;
 using UnityEngine;
 
@@ -55,6 +56,9 @@ namespace ChemAR.Validation
             Test6_AutomaticDissociationOnCardSeparation();
             Test7_MultiMoleculeReactionLookup();
             Test8_CardOverlapSafetyGuard();
+            Test9_All25ReactionsResolutionAndVfxProfiles();
+            Test10_ProportionalAtomicRadii();
+            Test11_OpticalColorFilteringAll10Elements();
 
             int passed = testResults.FindAll(r => r.passed).Count;
             Debug.Log($"[VALIDARE EXPERIMENTALĂ] Finalizat: {passed}/{testResults.Count} teste promovate cu succes.");
@@ -256,6 +260,123 @@ namespace ChemAR.Validation
             bool passed = overlapsDetected && adjacentAllowed;
             string msg = $"Suprapunere respinsă (< {minDist:F3}m): {overlapsDetected}. Alăturare permisă (0.145m): {adjacentAllowed}.";
             RecordResult("8. Safety Guards - Blocare Suprapunere Cartonașe", passed, msg, sw.ElapsedMilliseconds);
+        }
+
+        private void Test9_All25ReactionsResolutionAndVfxProfiles()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var db = ChemistryDatabase.Instance;
+            var all = db.Reactions;
+
+            int resolvedCount = 0;
+            int combustionCount = 0;
+            int endoCount = 0;
+            int neutCount = 0;
+            var failedIds = new List<string>();
+
+            for (int i = 0; i < all.Count; i++)
+            {
+                var r = all[i];
+                var syms = new List<string>(r.reactants.Count);
+                for (int j = 0; j < r.reactants.Count; j++) syms.Add(r.reactants[j].elementSymbol);
+
+                var found = db.FindReaction(syms);
+                if (found != null && found.reactionId == r.reactionId)
+                {
+                    resolvedCount++;
+                }
+                else
+                {
+                    failedIds.Add(r.reactionId);
+                }
+
+                if (r.ThermalNature == ThermalType.Endothermic || r.reactionType == ReactionType.ThermalDissociation) endoCount++;
+                else if (r.reactionType == ReactionType.Combustion) combustionCount++;
+                else if (r.reactionType == ReactionType.AcidBaseNeutralization) neutCount++;
+            }
+
+            sw.Stop();
+            bool passed = all.Count == 25 && resolvedCount == 25 && combustionCount > 0 && endoCount > 0 && neutCount > 0;
+            string msg = $"Reacții în DB: {all.Count}, rezolvate unic: {resolvedCount}/25 (Arderi={combustionCount}, Neutralizări={neutCount}, Endo={endoCount})." +
+                         (failedIds.Count > 0 ? $" Eșuate: {string.Join(",", failedIds)}" : "");
+            RecordResult("9. Full Matrix - Toate cele 25 de Reacții & Profiluri VFX", passed, msg, sw.ElapsedMilliseconds);
+        }
+
+        private void Test10_ProportionalAtomicRadii()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var db = ChemistryDatabase.Instance;
+
+            float rH = AtomVisualizer.GetProportionalDisplayRadius(db.GetElement("H"));
+            float rO = AtomVisualizer.GetProportionalDisplayRadius(db.GetElement("O"));
+            float rC = AtomVisualizer.GetProportionalDisplayRadius(db.GetElement("C"));
+            float rS = AtomVisualizer.GetProportionalDisplayRadius(db.GetElement("S"));
+            float rFe = AtomVisualizer.GetProportionalDisplayRadius(db.GetElement("Fe"));
+            float rMg = AtomVisualizer.GetProportionalDisplayRadius(db.GetElement("Mg"));
+            float rNa = AtomVisualizer.GetProportionalDisplayRadius(db.GetElement("Na"));
+            float rCa = AtomVisualizer.GetProportionalDisplayRadius(db.GetElement("Ca"));
+
+            bool ordered = rH < rO && rO < rC && rC < rS && rS < rFe && rFe < rMg && rMg < rNa && rNa < rCa;
+            float ratioNaH = rNa / Mathf.Max(0.0001f, rH);
+            float ratioFeH = rFe / Mathf.Max(0.0001f, rH);
+            bool clearDiff = ratioNaH >= 2.2f && ratioFeH >= 2.0f;
+
+            sw.Stop();
+            bool passed = ordered && clearDiff;
+            string msg = $"Raze (mm): H={rH * 1000f:F1}, O={rO * 1000f:F1}, Fe={rFe * 1000f:F1} ({ratioFeH:F2}x), Na={rNa * 1000f:F1} ({ratioNaH:F2}x), Ca={rCa * 1000f:F1}.";
+            RecordResult("10. Rendering - Dimensiuni Proporționale Atomi (H vs Na/Fe)", passed, msg, sw.ElapsedMilliseconds);
+        }
+
+        private void Test11_OpticalColorFilteringAll10Elements()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+
+            var cardColors = new Dictionary<string, Color>
+            {
+                { "H",  new Color32(0, 178, 238, 255) },
+                { "O",  new Color32(224, 34, 48, 255) },
+                { "Na", new Color32(147, 51, 234, 255) },
+                { "Cl", new Color32(22, 163, 74, 255) },
+                { "C",  new Color32(42, 44, 50, 255) },
+                { "N",  new Color32(29, 78, 216, 255) },
+                { "S",  new Color32(234, 179, 8, 255) },
+                { "Fe", new Color32(234, 88, 12, 255) },
+                { "Ca", new Color32(219, 39, 119, 255) },
+                { "Mg", new Color32(13, 148, 136, 255) }
+            };
+
+            int exactMatches = 0;
+            var failures = new List<string>();
+
+            foreach (var kvp in cardColors)
+            {
+                var hist = new OpticalColorClassifier.ColorVoteHistogram();
+                OpticalColorClassifier.TallyColorSample(kvp.Value, ref hist, out bool counted);
+                OpticalColorClassifier.TallyColorSample(kvp.Value, ref hist, out _);
+
+                OpticalColorClassifier.EvaluateElementColor(
+                    kvp.Key, in hist, isDisputed: false,
+                    out bool exact, out _, out bool contradiction);
+
+                if (counted && exact && !contradiction) exactMatches++;
+                else failures.Add(kvp.Key);
+            }
+
+            // Also verify Mg light teal sample (TopR) & S dark amber border don't break exact matches
+            var histS = new OpticalColorClassifier.ColorVoteHistogram();
+            OpticalColorClassifier.TallyColorSample(new Color32(234, 179, 8, 255), ref histS, out _);
+            OpticalColorClassifier.TallyColorSample(new Color32(113, 63, 18, 255), ref histS, out _);
+            OpticalColorClassifier.EvaluateElementColor("S", in histS, false, out bool sExact, out _, out bool sContra);
+
+            var histMg = new OpticalColorClassifier.ColorVoteHistogram();
+            OpticalColorClassifier.TallyColorSample(new Color32(124, 197, 191, 255), ref histMg, out _);
+            OpticalColorClassifier.EvaluateElementColor("Mg", in histMg, false, out bool mgExact, out _, out bool mgContra);
+
+            sw.Stop();
+            bool passed = exactMatches == 10 && sExact && !sContra && mgExact && !mgContra;
+            string msg = $"Exact match: {exactMatches}/10 elemente. S(amber)={sExact}, Mg(light teal)={mgExact}." +
+                         (failures.Count > 0 ? $" Eșuate: {string.Join(",", failures)}" : "");
+            RecordResult("11. Optical Filter - Verificare Cromatică S, Fe, Ca, Mg & All 10", passed, msg, sw.ElapsedMilliseconds);
         }
 
         private void RecordResult(string name, bool passed, string details, float ms)

@@ -12,6 +12,7 @@ namespace ChemAR.VuforiaAdapter
         public ReactionData reaction;
         public List<VuforiaTrackedCard> cards = new();
         public MoleculeVisualizer moleculeVisualizer;
+        public GameObject vfxInstance;
         public float startTimestamp;
         public float lostTimestamp;
 
@@ -469,7 +470,7 @@ namespace ChemAR.VuforiaAdapter
 
             if (thermalVfx != null)
             {
-                thermalVfx.TriggerThermalEffect(reaction, midpoint);
+                activeReaction.vfxInstance = thermalVfx.StartReactionEffect(reaction, midpoint);
             }
 
             if (uiManager != null)
@@ -547,6 +548,10 @@ namespace ChemAR.VuforiaAdapter
                 {
                     Vector3 midpoint = act.ComputeCentroid();
                     act.moleculeVisualizer.transform.position = Vector3.Lerp(act.moleculeVisualizer.transform.position, midpoint, Time.deltaTime * 18f);
+                    if (act.vfxInstance != null)
+                    {
+                        act.vfxInstance.transform.position = act.moleculeVisualizer.transform.position;
+                    }
                 }
             }
         }
@@ -558,6 +563,13 @@ namespace ChemAR.VuforiaAdapter
             if (act.moleculeVisualizer != null)
             {
                 Destroy(act.moleculeVisualizer.gameObject);
+            }
+
+            if (act.vfxInstance != null)
+            {
+                if (thermalVfx != null) thermalVfx.StopReactionEffect(act.vfxInstance);
+                else Destroy(act.vfxInstance);
+                act.vfxInstance = null;
             }
 
             for (int i = 0; i < act.cards.Count; i++)
@@ -582,6 +594,12 @@ namespace ChemAR.VuforiaAdapter
                 if (act.moleculeVisualizer != null)
                 {
                     Destroy(act.moleculeVisualizer.gameObject);
+                }
+                if (act.vfxInstance != null)
+                {
+                    if (thermalVfx != null) thermalVfx.StopReactionEffect(act.vfxInstance);
+                    else Destroy(act.vfxInstance);
+                    act.vfxInstance = null;
                 }
                 for (int c = 0; c < act.cards.Count; c++)
                 {

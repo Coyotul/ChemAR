@@ -14,10 +14,18 @@ namespace ChemAR.Render
         private Transform visualRoot;
         private GameObject atomSphere;
         private GameObject billboardBadge;
+        private float currentRadius = 0.024f;
         private bool isReacting;
 
         public string Symbol => element?.symbol;
         public ElementData Element => element;
+        public float DisplayRadius => currentRadius;
+
+        public static float GetProportionalDisplayRadius(ElementData elementData)
+        {
+            float baseRadius = elementData != null ? elementData.visualRadius : 0.048f;
+            return Mathf.Clamp(baseRadius * 0.52f, 0.015f, 0.042f);
+        }
 
         public void Initialize(ElementData elementData)
         {
@@ -38,19 +46,20 @@ namespace ChemAR.Render
             visualRoot = null;
             billboardBadge = null;
 
-            // 1. Visual Root container on card
+            // 1. Proportional CPK Element Sphere radius (reflects real atomic radius differences, e.g. H vs Na/Fe)
+            currentRadius = GetProportionalDisplayRadius(elementData);
+
+            // 2. Visual Root container on card
             var rootGo = new GameObject("VisualRoot");
             visualRoot = rootGo.transform;
             visualRoot.SetParent(transform, false);
-            visualRoot.localPosition = new Vector3(0f, hoverHeight, 0f);
+            visualRoot.localPosition = new Vector3(0f, Mathf.Max(hoverHeight, currentRadius + 0.004f), 0f);
             visualRoot.localRotation = Quaternion.identity;
 
-            // 2. Clean, solid CPK Element Sphere
-            float r = 0.024f;
-            atomSphere = ProceduralMeshHelper.CreateSphere("Nucleus", visualRoot, Vector3.zero, r, elementData.cpkColor);
+            atomSphere = ProceduralMeshHelper.CreateSphere("Nucleus", visualRoot, Vector3.zero, currentRadius, elementData.cpkColor);
 
             // 3. Crisp, upright Billboard Badge facing the camera cleanly
-            CreateBillboardBadge(elementData, r);
+            CreateBillboardBadge(elementData, currentRadius);
         }
 
         private void CreateBillboardBadge(ElementData el, float nucleusRadius)
@@ -161,7 +170,7 @@ namespace ChemAR.Render
             if (billboardBadge == null || Camera.main == null) return;
 
             var cam = Camera.main;
-            float verticalOffset = 0.058f * ChemARUIManager.CurrentScale;
+            float verticalOffset = (currentRadius + 0.036f) * ChemARUIManager.CurrentScale;
             // Place cleanly above the sphere relative to the screen's up vector, and slightly towards camera so it never clips into vertical cards
             Vector3 targetPos = visualRoot.position
                               + cam.transform.up * verticalOffset
