@@ -55,9 +55,9 @@ namespace ChemAR.Render
                     BuildBentTriatomic(db, moleculeRoot, "O", "H", 104.5f, new Vector3(0.078f, -0.025f, -0.042f), 0.66f);
                     return;
                 case "Na2SO4 + 2H2O":
-                    BuildTetrahedralCenter(db, moleculeRoot, "S", "O", new Vector3(-0.085f, 0.01f, 0f), 0.74f);
-                    BuildBentTriatomic(db, moleculeRoot, "O", "H", 104.5f, new Vector3(0.08f, 0.03f, 0.042f), 0.66f);
-                    BuildBentTriatomic(db, moleculeRoot, "O", "H", 104.5f, new Vector3(0.08f, -0.025f, -0.042f), 0.66f);
+                    BuildNa2SO4Molecule(db, moleculeRoot, new Vector3(-0.085f, 0.01f, 0f), 0.68f);
+                    BuildBentTriatomic(db, moleculeRoot, "O", "H", 104.5f, new Vector3(0.085f, 0.03f, 0.042f), 0.66f);
+                    BuildBentTriatomic(db, moleculeRoot, "O", "H", 104.5f, new Vector3(0.085f, -0.025f, -0.042f), 0.66f);
                     return;
                 case "H2O":
                     BuildBentTriatomic(db, moleculeRoot, "O", "H", 104.5f, Vector3.zero, 1f);
@@ -353,6 +353,42 @@ namespace ChemAR.Render
                     Vector3 hPos = oPos + dirs[i] * 0.052f;
                     ProceduralMeshHelper.CreateSphere($"Hydrogen_{i - 1}", parent, hPos, elH.visualRadius * 0.62f, elH.cpkColor);
                     ProceduralMeshHelper.CreateBondCylinder($"Bond_OH_{i - 1}", parent, oPos, hPos, 0.009f, Color.white);
+                }
+            }
+        }
+
+        private void BuildNa2SO4Molecule(ChemistryDatabase db, Transform parent, Vector3 offset, float scale)
+        {
+            var root = CreateSubGroup("Na2SO4", parent, offset, scale);
+            var elS = db.GetElement("S");
+            var elO = db.GetElement("O");
+            var elNa = db.GetElement("Na");
+            if (elS == null || elO == null || elNa == null) return;
+
+            Vector3 sPos = Vector3.zero;
+            ProceduralMeshHelper.CreateSphere("Sulfur_Center", root, sPos, elS.visualRadius * 0.62f, elS.cpkColor);
+
+            float bondLenSO = 0.082f;
+            float bondLenONa = 0.082f;
+            Vector3[] dirs =
+            {
+                new Vector3( 1f,  1f,  1f).normalized,
+                new Vector3( 1f, -1f, -1f).normalized,
+                new Vector3(-1f,  1f, -1f).normalized,
+                new Vector3(-1f, -1f,  1f).normalized
+            };
+
+            Color ionicCol = new Color(0.75f, 0.85f, 1f);
+            for (int i = 0; i < dirs.Length; i++)
+            {
+                Vector3 oPos = dirs[i] * bondLenSO;
+                ProceduralMeshHelper.CreateSphere($"Oxygen_{i + 1}", root, oPos, elO.visualRadius * 0.60f, elO.cpkColor);
+                ProceduralMeshHelper.CreateBondCylinder($"Bond_SO_{i + 1}", root, sPos, oPos, 0.010f, i < 2 ? Color.gray : Color.white);
+                if (i >= 2)
+                {
+                    Vector3 naPos = oPos + dirs[i] * bondLenONa;
+                    ProceduralMeshHelper.CreateSphere($"Sodium_{i - 1}", root, naPos, elNa.visualRadius * 0.56f, elNa.cpkColor);
+                    ProceduralMeshHelper.CreateBondCylinder($"Ionic_ONa_{i - 1}", root, oPos, naPos, 0.009f, ionicCol);
                 }
             }
         }
