@@ -496,7 +496,7 @@ Shader "SH_Vefects_VFX_URP_Fire_Flames_01"
 				float4 ase_screenPosNorm = ScreenPos / ScreenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth93 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth93 = saturate( ( screenDepth93 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth93 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth93 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 				float3 BakedAlbedo = 0;
 				float3 BakedEmission = 0;
@@ -803,7 +803,7 @@ Shader "SH_Vefects_VFX_URP_Fire_Flames_01"
 				float4 ase_screenPosNorm = ScreenPos / ScreenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth93 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth93 = saturate( ( screenDepth93 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth93 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth93 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 
 				float Alpha = saturate( ( saturate( ( ( temp_output_95_0 - _Dissolve ) * distanceDepth93 ) ) * IN.ase_color.a ) );
@@ -1078,7 +1078,7 @@ Shader "SH_Vefects_VFX_URP_Fire_Flames_01"
 				float4 ase_screenPosNorm = screenPos / screenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth93 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth93 = saturate( ( screenDepth93 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth93 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth93 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 
 				surfaceDescription.Alpha = saturate( ( saturate( ( ( temp_output_95_0 - _Dissolve ) * distanceDepth93 ) ) * IN.ase_color.a ) );
@@ -1356,7 +1356,7 @@ Shader "SH_Vefects_VFX_URP_Fire_Flames_01"
 				float4 ase_screenPosNorm = screenPos / screenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth93 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth93 = saturate( ( screenDepth93 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth93 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth93 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 
 				surfaceDescription.Alpha = saturate( ( saturate( ( ( temp_output_95_0 - _Dissolve ) * distanceDepth93 ) ) * IN.ase_color.a ) );
@@ -1646,7 +1646,7 @@ Shader "SH_Vefects_VFX_URP_Fire_Flames_01"
 				float4 ase_screenPosNorm = ScreenPos / ScreenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth93 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth93 = saturate( ( screenDepth93 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth93 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth93 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 
 				float Alpha = saturate( ( saturate( ( ( temp_output_95_0 - _Dissolve ) * distanceDepth93 ) ) * IN.ase_color.a ) );

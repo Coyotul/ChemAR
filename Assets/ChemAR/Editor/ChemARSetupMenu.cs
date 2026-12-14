@@ -120,14 +120,14 @@ namespace ChemAR.Editor
             lib.fireMediumSmokePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Vefects/Free Fire VFX URP/Particles/VFX_Fire_01_Medium_Smoke.prefab");
 
             const string kenneyRoot = "Assets/kenney_particle-pack/PNG (Transparent)/";
-            lib.flameTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "flame_04.png");
-            lib.flameAltTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "fire_01.png");
+            lib.flameTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "flame_05.png");
+            lib.flameAltTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "flame_01.png");
             lib.smokeTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "smoke_04.png");
             lib.softMistTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "smoke_07.png");
-            lib.sparkTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "Rotated/spark_05_rotated.png");
-            lib.traceTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "Rotated/trace_05_rotated.png");
+            lib.sparkTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "Rotated/trace_01_rotated.png");
+            lib.traceTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "Rotated/trace_01_rotated.png");
             lib.flareTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "flare_01.png");
-            lib.glowTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "light_02.png");
+            lib.glowTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "circle_05.png");
             lib.ringTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "circle_04.png");
             lib.bubbleTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "circle_03.png");
             lib.crystalTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(kenneyRoot + "star_08.png");

@@ -502,7 +502,7 @@ Shader "SH_Vefects_VFX_URP_Particles_Erosion_01"
 				float4 ase_screenPosNorm = ScreenPos / ScreenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth95 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth95 = saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth95 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 				float3 BakedAlbedo = 0;
 				float3 BakedEmission = 0;
@@ -846,7 +846,7 @@ Shader "SH_Vefects_VFX_URP_Particles_Erosion_01"
 				float4 ase_screenPosNorm = screenPos / screenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth95 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth95 = saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth95 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 
 				float Alpha = saturate( ( IN.ase_color.a * saturate( ( saturate( ( saturate( ( temp_output_120_0 * _OpacityBoost ) ) - ( IN.ase_texcoord3.x + _Dissolve ) ) ) * distanceDepth95 ) ) ) );
@@ -1151,7 +1151,7 @@ Shader "SH_Vefects_VFX_URP_Particles_Erosion_01"
 				float4 ase_screenPosNorm = ScreenPos / ScreenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth95 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth95 = saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth95 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 
 				float Alpha = saturate( ( IN.ase_color.a * saturate( ( saturate( ( saturate( ( temp_output_120_0 * _OpacityBoost ) ) - ( IN.ase_texcoord4.x + _Dissolve ) ) ) * distanceDepth95 ) ) ) );
@@ -1435,7 +1435,7 @@ Shader "SH_Vefects_VFX_URP_Particles_Erosion_01"
 				float4 ase_screenPosNorm = screenPos / screenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth95 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth95 = saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth95 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 
 				surfaceDescription.Alpha = saturate( ( IN.ase_color.a * saturate( ( saturate( ( saturate( ( temp_output_120_0 * _OpacityBoost ) ) - ( IN.ase_texcoord1.x + _Dissolve ) ) ) * distanceDepth95 ) ) ) );
@@ -1722,7 +1722,7 @@ Shader "SH_Vefects_VFX_URP_Particles_Erosion_01"
 				float4 ase_screenPosNorm = screenPos / screenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth95 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth95 = saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth95 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 
 				surfaceDescription.Alpha = saturate( ( IN.ase_color.a * saturate( ( saturate( ( saturate( ( temp_output_120_0 * _OpacityBoost ) ) - ( IN.ase_texcoord1.x + _Dissolve ) ) ) * distanceDepth95 ) ) ) );
@@ -2021,7 +2021,7 @@ Shader "SH_Vefects_VFX_URP_Particles_Erosion_01"
 				float4 ase_screenPosNorm = ScreenPos / ScreenPos.w;
 				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
 				float screenDepth95 = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH( ase_screenPosNorm.xy ),_ZBufferParams);
-				float distanceDepth95 = saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
+				float distanceDepth95 = ( _DepthFade <= 0.001 ) ? 1.0 : saturate( ( screenDepth95 - LinearEyeDepth( ase_screenPosNorm.z,_ZBufferParams ) ) / ( _DepthFade ) );
 				
 
 				float Alpha = saturate( ( IN.ase_color.a * saturate( ( saturate( ( saturate( ( temp_output_120_0 * _OpacityBoost ) ) - ( IN.ase_texcoord3.x + _Dissolve ) ) ) * distanceDepth95 ) ) ) );

@@ -15,14 +15,14 @@ MonoBehaviour:
   fireSmallSmokePrefab: {fileID: 1781949194303238870, guid: e92a0207ed6f749459a3646c2aaf3cd9, type: 3}
   fireSmallPrefab: {fileID: 1781949194303238870, guid: 4e35892e4c5444340a0e2189311808e5, type: 3}
   fireMediumSmokePrefab: {fileID: 8295591563862043295, guid: e01f2e62cf41a3449be2dade3b2c2d79, type: 3}
-  flameTexture: {fileID: 2800000, guid: 863961254e623da409545a9b91dc924a, type: 3}
-  flameAltTexture: {fileID: 2800000, guid: 5716a10d5fedaf6439cd20e82db21ded, type: 3}
+  flameTexture: {fileID: 2800000, guid: fcfab2a36ada66041913154724e851c9, type: 3}
+  flameAltTexture: {fileID: 2800000, guid: ae28432815257f649a7ede10b0c71bdc, type: 3}
   smokeTexture: {fileID: 2800000, guid: ca8a5daf48c93f1478dfd239dfe2518d, type: 3}
   softMistTexture: {fileID: 2800000, guid: 8a74596ec6eccb043be394b8adba14b1, type: 3}
-  sparkTexture: {fileID: 2800000, guid: 98cb4c120dfcecf4b87ddaaf057226e5, type: 3}
-  traceTexture: {fileID: 2800000, guid: 99f4dd31a345bdb40a2aa2f97fbf05ec, type: 3}
+  sparkTexture: {fileID: 2800000, guid: 7a799ba260de06841ba85b2897c52a85, type: 3}
+  traceTexture: {fileID: 2800000, guid: 7a799ba260de06841ba85b2897c52a85, type: 3}
   flareTexture: {fileID: 2800000, guid: 6418282384de4d4438939c55da61c806, type: 3}
-  glowTexture: {fileID: 2800000, guid: 49e8b8a68c377194b8a66f467884a3e1, type: 3}
+  glowTexture: {fileID: 2800000, guid: 0ed03f2f00030db4e898cad5e166a943, type: 3}
   ringTexture: {fileID: 2800000, guid: 9e28055bf47aac044bbef5f56d0bd698, type: 3}
   bubbleTexture: {fileID: 2800000, guid: c0cf5416246a0354cb3b65b2fbd82b75, type: 3}
   crystalTexture: {fileID: 2800000, guid: 7b4659d3292e5f348a05c6edb55ab4dd, type: 3}

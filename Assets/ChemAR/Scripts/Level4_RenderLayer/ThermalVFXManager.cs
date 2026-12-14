@@ -175,8 +175,8 @@ namespace ChemAR.Render
                 renderer.renderMode = renderMode;
                 if (renderMode == ParticleSystemRenderMode.Stretch)
                 {
-                    renderer.velocityScale = 0.08f;
-                    renderer.lengthScale = 2.2f;
+                    renderer.velocityScale = 0.016f;
+                    renderer.lengthScale = 1.20f;
                 }
             }
 
@@ -278,18 +278,16 @@ namespace ChemAR.Render
             {
                 var fireGo = Instantiate(firePrefab, parent);
                 fireGo.name = "Vefects_CombustionFire";
-                fireGo.transform.localPosition = new Vector3(0f, 0.025f, 0f);
+                fireGo.transform.localPosition = new Vector3(0f, 0.012f, 0f);
                 fireGo.transform.localRotation = Quaternion.identity;
-                float arScale = Mathf.Lerp(0.115f, 0.155f, intensity) * fireScaleMult;
+                float arScale = Mathf.Lerp(0.165f, 0.225f, intensity) * fireScaleMult;
                 fireGo.transform.localScale = Vector3.one * arScale;
 
                 ConfigureVefectsFireForAR(fireGo, coreColor, secondaryColor, sparkColor, hdrBoost);
             }
-            else
-            {
-                // Fallback multi-layer Kenney fire if Vefects prefab isn't wired
-                BuildKenneyFireFallback(parent, lib, coreColor, secondaryColor, hdrBoost, intensity);
-            }
+
+            // A2) Dense Alpha-Blended Volumetric Flame Body (guarantees vivid flames even against bright white paper/monitors)
+            BuildKenneyFlameBody(parent, lib, coreColor, secondaryColor, intensity);
 
             // B) Ignition Flash (Kenney flare_01)
             Texture2D flareTex = lib != null ? lib.flareTexture : null;
@@ -318,28 +316,28 @@ namespace ChemAR.Render
             colF.color = BuildFadeGradient(Color.white, coreColor, 0.95f);
             psFlash.Play();
 
-            // C) Directional Embers / Sparks (Kenney spark_05_rotated, Stretched Billboard)
-            Texture2D sparkTex = lib != null ? lib.sparkTexture : null;
+            // C) Directional Embers / Sparks (Kenney trace_01_rotated, crisp glowing embers)
+            Texture2D sparkTex = lib != null ? (lib.traceTexture ?? lib.sparkTexture) : null;
             var psSparks = CreateLayer(parent, "CombustionSparks", sparkTex, additive: true, ParticleSystemRenderMode.Stretch);
-            psSparks.transform.localPosition = new Vector3(0f, 0.045f, 0f);
+            psSparks.transform.localPosition = new Vector3(0f, 0.040f, 0f);
             var mainS = psSparks.main;
             mainS.duration = 1.5f;
             mainS.loop = true;
-            mainS.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.95f);
-            mainS.startSpeed = new ParticleSystem.MinMaxCurve(0.18f, 0.48f);
-            mainS.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.024f);
-            mainS.gravityModifier = -0.18f;
-            mainS.startColor = sparkColor * Mathf.Min(hdrBoost, 2.0f);
+            mainS.startLifetime = new ParticleSystem.MinMaxCurve(0.40f, 0.85f);
+            mainS.startSpeed = new ParticleSystem.MinMaxCurve(0.10f, 0.24f);
+            mainS.startSize = new ParticleSystem.MinMaxCurve(0.004f, 0.009f);
+            mainS.gravityModifier = -0.14f;
+            mainS.startColor = new Color(sparkColor.r, sparkColor.g, sparkColor.b, 1f);
 
             var shapeS = psSparks.shape;
             shapeS.shapeType = ParticleSystemShapeType.Cone;
-            shapeS.angle = 32f;
-            shapeS.radius = 0.025f;
+            shapeS.angle = 26f;
+            shapeS.radius = 0.022f;
             shapeS.rotation = new Vector3(-90f, 0f, 0f);
 
             var emS = psSparks.emission;
-            emS.rateOverTime = (reaction.reactionId == "R_Fe2O3" || reaction.reactionId == "R_MgO") ? 22f : 10f;
-            emS.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)Mathf.RoundToInt(14 + 14 * intensity)) });
+            emS.rateOverTime = (reaction.reactionId == "R_Fe2O3" || reaction.reactionId == "R_MgO") ? 18f : 8f;
+            emS.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)Mathf.RoundToInt(10 + 10 * intensity)) });
 
             var noiseS = psSparks.noise;
             noiseS.enabled = true;
@@ -440,6 +438,16 @@ namespace ChemAR.Render
                 var ps = systems[i];
                 if (ps == null || !ps.gameObject.activeInHierarchy) continue;
 
+                // Disable DepthFade on mobile AR (Mobile_RPAsset has RequireDepthTexture = false, which otherwise makes Vefects alpha = 0!)
+                var psRenderer = ps.GetComponent<ParticleSystemRenderer>();
+                if (psRenderer != null && psRenderer.sharedMaterial != null)
+                {
+                    var clonedMat = new Material(psRenderer.sharedMaterial);
+                    if (clonedMat.HasProperty("_DepthFade")) clonedMat.SetFloat("_DepthFade", 0f);
+                    if (clonedMat.HasProperty("_Opacity_DepthFade")) clonedMat.SetFloat("_Opacity_DepthFade", 0f);
+                    psRenderer.sharedMaterial = clonedMat;
+                }
+
                 var main = ps.main;
                 main.scalingMode = ParticleSystemScalingMode.Hierarchy;
                 main.simulationSpace = ParticleSystemSimulationSpace.Local;
@@ -447,15 +455,15 @@ namespace ChemAR.Render
                 string n = ps.gameObject.name.ToLowerInvariant();
                 if (n.Contains("secondary"))
                 {
-                    main.startColor = secondaryColor * Mathf.Clamp(hdrBoost * 0.9f, 1f, 2.2f);
+                    main.startColor = new Color(secondaryColor.r, secondaryColor.g, secondaryColor.b, 1f);
                 }
                 else if (n.Contains("flame") || ps.gameObject == fireGo)
                 {
-                    main.startColor = coreColor * Mathf.Clamp(hdrBoost, 1f, 2.4f);
+                    main.startColor = new Color(coreColor.r, coreColor.g, coreColor.b, 1f);
                 }
                 else if (n.Contains("spark"))
                 {
-                    main.startColor = sparkColor * Mathf.Clamp(hdrBoost, 1f, 2.2f);
+                    main.startColor = new Color(sparkColor.r, sparkColor.g, sparkColor.b, 1f);
                 }
 
                 var lights = ps.lights;
@@ -468,38 +476,98 @@ namespace ChemAR.Render
             }
         }
 
-        private void BuildKenneyFireFallback(Transform parent, ChemARVFXLibrarySO lib, Color coreColor, Color secondaryColor, float hdrBoost, float intensity)
+        private void BuildKenneyFlameBody(Transform parent, ChemARVFXLibrarySO lib, Color coreColor, Color secondaryColor, float intensity)
         {
             Texture2D flameTex = lib != null ? (lib.flameTexture ?? lib.flameAltTexture) : null;
-            var psFlame = CreateLayer(parent, "KenneyFlameCore", flameTex, additive: true);
-            psFlame.transform.localPosition = new Vector3(0f, 0.035f, 0f);
+            Texture2D flameAltTex = lib != null ? (lib.flameAltTexture ?? lib.flameTexture) : null;
 
-            var main = psFlame.main;
-            main.duration = 1.5f;
-            main.loop = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.75f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.16f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.055f, 0.095f * (0.85f + 0.35f * intensity));
-            main.startColor = coreColor * hdrBoost;
+            // Outer alpha-blended flame tongues (clearly visible even against white paper / monitor)
+            var psOuter = CreateLayer(parent, "FlameBodyOuter", flameTex, additive: false);
+            psOuter.transform.localPosition = new Vector3(0f, 0.025f, 0f);
 
-            var shape = psFlame.shape;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 14f;
-            shape.radius = 0.02f;
-            shape.rotation = new Vector3(-90f, 0f, 0f);
+            var mainO = psOuter.main;
+            mainO.duration = 1.6f;
+            mainO.loop = true;
+            mainO.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.72f);
+            mainO.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.16f);
+            mainO.startSize = new ParticleSystem.MinMaxCurve(0.070f, 0.115f * (0.9f + 0.35f * intensity));
+            mainO.startRotation = new ParticleSystem.MinMaxCurve(-0.12f, 0.12f);
+            mainO.gravityModifier = -0.08f;
+            mainO.startColor = Color.white;
 
-            var em = psFlame.emission;
-            em.rateOverTime = 24f;
+            var shapeO = psOuter.shape;
+            shapeO.shapeType = ParticleSystemShapeType.Cone;
+            shapeO.angle = 12f;
+            shapeO.radius = 0.022f;
+            shapeO.rotation = new Vector3(-90f, 0f, 0f);
 
-            var noise = psFlame.noise;
-            noise.enabled = true;
-            noise.strength = 0.06f;
-            noise.frequency = 3.2f;
+            var emO = psOuter.emission;
+            emO.rateOverTime = 24f;
+            emO.SetBursts(new[] { new ParticleSystem.Burst(0f, 10) });
 
-            var col = psFlame.colorOverLifetime;
-            col.enabled = true;
-            col.color = BuildFadeGradient(coreColor, secondaryColor, 0.95f);
-            psFlame.Play();
+            var noiseO = psOuter.noise;
+            noiseO.enabled = true;
+            noiseO.strength = 0.045f;
+            noiseO.frequency = 3.2f;
+
+            var sizeO = psOuter.sizeOverLifetime;
+            sizeO.enabled = true;
+            sizeO.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 0.55f),
+                new Keyframe(0.25f, 1.0f),
+                new Keyframe(1f, 0.15f)));
+
+            var colO = psOuter.colorOverLifetime;
+            colO.enabled = true;
+            var gradO = new Gradient();
+            gradO.SetKeys(
+                new[] {
+                    new GradientColorKey(secondaryColor, 0f),
+                    new GradientColorKey(coreColor, 0.45f),
+                    new GradientColorKey(Color.Lerp(coreColor, new Color(0.75f, 0.15f, 0.02f), 0.55f), 1f)
+                },
+                new[] {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(0.92f, 0.14f),
+                    new GradientAlphaKey(0.75f, 0.65f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            colO.color = new ParticleSystem.MinMaxGradient(gradO);
+            psOuter.Play();
+
+            // Inner bright flame core
+            var psInner = CreateLayer(parent, "FlameBodyInner", flameAltTex, additive: true);
+            psInner.transform.localPosition = new Vector3(0f, 0.025f, 0f);
+
+            var mainI = psInner.main;
+            mainI.duration = 1.6f;
+            mainI.loop = true;
+            mainI.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.52f);
+            mainI.startSpeed = new ParticleSystem.MinMaxCurve(0.06f, 0.12f);
+            mainI.startSize = new ParticleSystem.MinMaxCurve(0.040f, 0.068f * (0.9f + 0.3f * intensity));
+            mainI.startRotation = new ParticleSystem.MinMaxCurve(-0.18f, 0.18f);
+            mainI.startColor = Color.white;
+
+            var shapeI = psInner.shape;
+            shapeI.shapeType = ParticleSystemShapeType.Cone;
+            shapeI.angle = 8f;
+            shapeI.radius = 0.014f;
+            shapeI.rotation = new Vector3(-90f, 0f, 0f);
+
+            var emI = psInner.emission;
+            emI.rateOverTime = 18f;
+
+            var sizeI = psInner.sizeOverLifetime;
+            sizeI.enabled = true;
+            sizeI.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 0.6f),
+                new Keyframe(0.3f, 1.0f),
+                new Keyframe(1f, 0.1f)));
+
+            var colI = psInner.colorOverLifetime;
+            colI.enabled = true;
+            colI.color = BuildFadeGradient(Color.white, secondaryColor, 0.90f);
+            psInner.Play();
         }
 
         private static void GetCombustionPalette(
@@ -624,8 +692,8 @@ namespace ChemAR.Render
             colR.color = BuildFadeGradient(brightCol, baseCol, 0.85f);
             psRing.Play();
 
-            // 3) Stretched High-Energy Sparks (Kenney spark_05_rotated)
-            Texture2D sparkTex = lib != null ? lib.sparkTexture : null;
+            // 3) Stretched High-Energy Sparks (Kenney trace_01_rotated)
+            Texture2D sparkTex = lib != null ? (lib.traceTexture ?? lib.sparkTexture) : null;
             var psSparks = CreateLayer(parent, "ThermalSparks", sparkTex, additive: true, ParticleSystemRenderMode.Stretch);
             psSparks.transform.localPosition = new Vector3(0f, 0.055f, 0f);
             var mainS = psSparks.main;
